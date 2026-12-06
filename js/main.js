@@ -60,6 +60,14 @@ function readLanguage() {
   }
 }
 
+function saveLanguage(choice) {
+  try {
+    localStorage.setItem(languageKey, choice);
+  } catch {
+    // The chosen language still applies for this session.
+  }
+}
+
 function renderSaveStatus() {
   document.querySelector('#save-status').classList.toggle('storage-unavailable', !storageAvailable);
   document.querySelector('#save-message').textContent = t(storageAvailable ? 'saved' : 'storageUnavailable');
@@ -96,8 +104,12 @@ function refreshDailyChallenge() {
   challengeTimer = setTimeout(refreshDailyChallenge, millisecondsPerDay - now.getTime() % millisecondsPerDay);
 }
 
+function missionActionLabel(nickname) {
+  const mission = findPlayer(data, nickname)?.mission;
+  return t(mission && !mission.complete ? 'resumeMission' : 'startMission');
+}
+
 function startScreen() {
-  const hasMission = player?.mission && !player.mission.complete;
   return `<div class="start-layout">
     <section class="hero">
       <div class="hero-copy">
@@ -106,7 +118,7 @@ function startScreen() {
         <p>${t('heroCopy')}</p>
         <form id="start-form" novalidate>
           <label for="nickname">${t('nickname')}</label>
-          <div class="start-controls"><input id="nickname" name="nickname" required maxlength="24" placeholder="${t('nicknamePlaceholder')}" autocomplete="off" value="${escape(nicknameDraft)}"><button class="button primary">${t(hasMission ? 'resumeMission' : 'startMission')}${icon('arrow')}</button></div>
+          <div class="start-controls"><input id="nickname" name="nickname" required maxlength="24" placeholder="${t('nicknamePlaceholder')}" autocomplete="off" value="${escape(nicknameDraft)}"><button class="button primary">${missionActionLabel(nicknameDraft)}${icon('arrow')}</button></div>
         </form>
         <button class="text-button" data-action="instructions">${icon('help')} ${t('howToPlay')}</button>
         <section class="daily-challenge panel" aria-labelledby="daily-title">
@@ -302,7 +314,7 @@ function resultScreen() {
       <div class="metrics">
         <div><span>${t('hazardsFound')}</span><strong>${hunt.found.length} / ${hunt.hazards.length}</strong></div>
         <div><span>${t('correctFixes')}</span><strong>${hunt.fixesCorrect} / ${hunt.found.length}</strong></div>
-        <div><span>${t('timeBonus')}</span><strong>+${hunt.secondsLeft}</strong></div>
+        <div><span>${t('timeBonus')}</span><strong>+${result.timeBonus}</strong></div>
         <div><span>${t('levelScore')}</span><strong>${number.format(result.score)}</strong></div>
       </div>
       <p>${finished ? t('totalScore', { score: number.format(total) }) : canAdvance ? t('nextUnlocked') : t('unlockHint', { count: Math.ceil(hunt.hazards.length * unlockThreshold) })}</p>
@@ -378,9 +390,7 @@ app.addEventListener('input', event => {
   if (event.target.id !== 'nickname') return;
   event.target.setCustomValidity('');
   nicknameDraft = event.target.value;
-  const activePlayer = findPlayer(data, nicknameDraft);
-  const label = t(activePlayer?.mission && !activePlayer.mission.complete ? 'resumeMission' : 'startMission');
-  event.target.form.querySelector('button').firstChild.textContent = label;
+  event.target.form.querySelector('button').firstChild.textContent = missionActionLabel(nicknameDraft);
 });
 
 app.addEventListener('click', event => {
@@ -455,38 +465,60 @@ function renderChrome() {
   renderSaveStatus();
 }
 
+async function loadCatalog(choice) {
+  if (!catalogs.has(choice)) {
+    const loaded = await loadHazards(choice);
+    levels.forEach(level => sceneMarkup(level, loaded.byScene.get(level.id), choice));
+    catalogs.set(choice, loaded);
+  }
+  return catalogs.get(choice);
+}
+
 async function chooseLanguage(next) {
   const request = ++languageRequest;
   languageStatus.textContent = '';
-  if (catalog && next === language) return;
+  languageStatus.removeAttribute('lang');
+  if (catalog && next === language) {
+    saveLanguage(next);
+    return;
+  }
   if (!catalog) {
     language = next;
     renderChrome();
     app.innerHTML = `<p role="status">${t('loading')}</p>`;
   }
-  let loaded = catalogs.get(next);
+  let choice = next;
+  let loaded;
   try {
-    if (!loaded) {
-      loaded = await loadHazards(next);
-      levels.forEach(level => sceneMarkup(level, loaded.byScene.get(level.id), next));
-      catalogs.set(next, loaded);
-    }
+    loaded = await loadCatalog(next);
   } catch (error) {
     if (request !== languageRequest) return;
-    if (catalog) languageStatus.textContent = t('switchFailed');
-    else app.innerHTML = `${heading(t('setup'), t('dataUnavailable'))}
-      <p role="alert">${escape(error.message)} ${t('dataHelp')}</p>`;
-    return;
+    if (catalog) {
+      languageStatus.textContent = t('switchFailed');
+      return;
+    }
+
+    choice = next === 'en' ? 'et' : 'en';
+    try {
+      loaded = await loadCatalog(choice);
+    } catch {
+      if (request === languageRequest) {
+        app.innerHTML = `${heading(t('setup'), t('dataUnavailable'))}
+          <p role="alert">${escape(error.message)} ${t('dataHelp')}</p>`;
+      }
+      return;
+    }
   }
   if (request !== languageRequest) return;
 
   const pan = app.querySelector('.scene-scroll')?.scrollLeft;
-  language = next;
+  language = choice;
   catalog = loaded;
-  try {
-    localStorage.setItem(languageKey, language);
-  } catch {
-    // The chosen language still applies for this session.
+  if (choice === next) {
+    saveLanguage(choice);
+  } else {
+    languageStatus.lang = next;
+    languageStatus.textContent = translate(next, 'languageFallback');
   }
   renderChrome();
   render();

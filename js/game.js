@@ -15,7 +15,9 @@ export function calculateScore(hazardPoints, fixesCorrect, secondsLeft) {
 }
 
 export function dailyChallenge(objects, date = new Date()) {
-  const hazards = [...objects].filter(item => item.isHazard);
+  const hazards = [...objects]
+    .filter(item => item.isHazard)
+    .sort((a, b) => a.id.localeCompare(b.id, 'en'));
   if (!hazards.length) return undefined;
   const day = Math.floor(date.getTime() / millisecondsPerDay);
   const cycle = Math.floor(day / hazards.length);
@@ -105,12 +107,14 @@ export function getResult(hunt, level) {
   const allFound = missed.length === 0;
   const allFixed = hunt.found.length > 0 && hunt.fixesCorrect === hunt.found.length;
   const passed = hunt.found.length >= Math.ceil(hunt.hazards.length * unlockThreshold);
+  const timeBonus = hunt.endReason === 'all' ? hunt.secondsLeft : 0;
   const earned = [];
   if (level === 0) earned.push('rookie');
   if (allFound && hunt.lives === huntLives) earned.push('sharp');
   if (allFixed) earned.push('seal');
   return {
     missed, passed, earned, stars: allFound && allFixed ? 3 : passed ? 2 : 1,
-    score: calculateScore(hunt.hazardPoints, hunt.fixesCorrect, hunt.secondsLeft),
+    timeBonus,
+    score: calculateScore(hunt.hazardPoints, hunt.fixesCorrect, timeBonus),
   };
 }
