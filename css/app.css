@@ -34,10 +34,14 @@ h1:focus, #fix-question:focus { outline: none; }
 #app { flex: 1; padding-block: 36px 64px; }
 .site-header { border-bottom: 1px solid #2a394d; background: var(--header); }
 .header-inner { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.brand { display: inline-flex; gap: 11px; align-items: center; font-size: .88rem; font-weight: 750; letter-spacing: .045em; text-decoration: none; line-height: 1.15; white-space: nowrap; }
+.header-brand { display: flex; align-items: center; gap: 16px; max-width: 100%; }
+.company-logo { display: block; max-width: 100%; }
+.company-logo img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 5px; }
+.header-logo { width: 294px; }
+.start-logo { width: 550px; margin-bottom: 16px; }
+.brand { display: inline-block; font-size: .88rem; font-weight: 750; letter-spacing: .045em; text-decoration: none; line-height: 1.15; white-space: nowrap; }
 .brand strong { color: var(--amber); }
 .brand small { text-transform: uppercase; display: block; color: var(--faint); font-size: .57rem; letter-spacing: .18em; margin-top: 5px; }
-.brand-mark { width: 40px; height: 40px; border-radius: 10px; background: #ffca7214; color: var(--amber); border: 1px solid #ffca7242; font-size: 1.38rem; }
 nav { display: flex; align-items: center; gap: 6px; }
 nav a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: .86rem; font-weight: 650; text-decoration: none; padding: 10px 13px; min-height: 44px; border-radius: 8px; }
 nav a:hover { background: var(--panel); color: var(--text); }
@@ -287,6 +291,9 @@ dialog h2 { margin-top: 7px; }
   .hunt-layout { grid-template-columns: minmax(0, 1fr); }
   .feedback-panel { min-height: 160px; }
 }
+@media (max-width: 1000px) {
+  .header-brand .brand { display: none; }
+}
 @media (max-width: 850px) {
   .hud { grid-template-columns: auto auto auto minmax(130px, 1fr); }
   #hunt-stop { grid-column: 1 / -1; }
@@ -307,6 +314,8 @@ dialog h2 { margin-top: 7px; }
 }
 @media (max-width: 640px) {
   .header-inner { flex-wrap: wrap; gap: 6px; padding: 10px 0 7px; }
+  .header-logo { width: 274px; }
+  .start-logo { margin-bottom: 18px; }
   nav { width: 100%; justify-content: space-between; gap: 3px; }
   nav a { flex: 1; padding: 8px 5px; font-size: .81rem; }
   nav a > [data-icon] { display: none; }

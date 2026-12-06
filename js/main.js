@@ -4,7 +4,7 @@ import {
   badges, dailyChallenge, endHuntEarly, getResult, huntLives, huntSeconds, makeQuestions,
   millisecondsPerDay, pointsForHazard, selectObject, startHunt, tick,
 } from './game.js';
-import { findPlayer, readProgress, saveLeaderboardEntry, saveProgress, selectPlayer } from './storage.js';
+import { findPlayer, maxNicknameLength, readProgress, saveLeaderboardEntry, saveProgress, selectPlayer } from './storage.js';
 import { icon } from './icons.js';
 import { translate } from './i18n.js';
 
@@ -19,7 +19,7 @@ let language = readLanguage();
 let languageRequest = 0;
 let storageAvailable = true;
 let catalog;
-let player = findPlayer(data, data.current ?? '');
+let player = findPlayer(data, data.current);
 let nicknameDraft = player?.name ?? '';
 let levelIndex = 0;
 let hunt;
@@ -111,6 +111,7 @@ function missionActionLabel(nickname) {
 
 function startScreen() {
   return `<div class="start-layout">
+    <a class="company-logo start-logo" href="https://radoonitorjekeskus.ee/" target="_blank" rel="noopener noreferrer"><img src="assets/logo.jpg" width="900" height="92" alt="${escape(t('companyLogo'))}"></a>
     <section class="hero">
       <div class="hero-copy">
         <span class="eyebrow hero-label"><span></span> ${t('heroLabel')}</span>
@@ -118,7 +119,7 @@ function startScreen() {
         <p>${t('heroCopy')}</p>
         <form id="start-form" novalidate>
           <label for="nickname">${t('nickname')}</label>
-          <div class="start-controls"><input id="nickname" name="nickname" required maxlength="24" placeholder="${t('nicknamePlaceholder')}" autocomplete="off" value="${escape(nicknameDraft)}"><button class="button primary">${missionActionLabel(nicknameDraft)}${icon('arrow')}</button></div>
+          <div class="start-controls"><input id="nickname" name="nickname" required maxlength="${maxNicknameLength}" placeholder="${t('nicknamePlaceholder')}" autocomplete="off" value="${escape(nicknameDraft)}"><button class="button primary">${missionActionLabel(nicknameDraft)}${icon('arrow')}</button></div>
         </form>
         <button class="text-button" data-action="instructions">${icon('help')} ${t('howToPlay')}</button>
         <section class="daily-challenge panel" aria-labelledby="daily-title">
@@ -380,7 +381,7 @@ app.addEventListener('submit', event => {
   if (event.target.id !== 'start-form') return;
   event.preventDefault();
   const field = event.target.elements.nickname;
-  const nickname = field.value.trim();
+  const nickname = field.value.slice(0, maxNicknameLength).trim();
   if (!nickname) {
     field.setCustomValidity(t('nicknameRequired'));
     field.reportValidity();
@@ -468,6 +469,7 @@ function renderChrome() {
   document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = t(node.dataset.i18n); });
   document.querySelectorAll('[data-i18n-html]').forEach(node => { node.innerHTML = t(node.dataset.i18nHtml); });
   document.querySelectorAll('[data-i18n-label]').forEach(node => { node.setAttribute('aria-label', t(node.dataset.i18nLabel)); });
+  document.querySelectorAll('[data-i18n-alt]').forEach(node => { node.alt = t(node.dataset.i18nAlt); });
   languageButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.language === language)));
   renderSaveStatus();
 }

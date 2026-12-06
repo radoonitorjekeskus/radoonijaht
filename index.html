@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101b2c">
   <title></title>
@@ -11,7 +13,10 @@
 <body>
   <header class="site-header">
     <div class="shell header-inner">
-      <a class="brand" href="#mission"><span class="brand-mark" data-icon="radar"></span><span><span data-i18n-html="brandTitle"></span><small data-i18n="fieldTraining"></small></span></a>
+      <div class="header-brand">
+        <a class="company-logo header-logo" href="https://radoonitorjekeskus.ee/" target="_blank" rel="noopener noreferrer"><img src="assets/logo.jpg" width="900" height="92" alt="Radoonitõrjekeskus logo" data-i18n-alt="companyLogo"></a>
+        <a class="brand" href="#mission"><span data-i18n-html="brandTitle"></span><small data-i18n="fieldTraining"></small></a>
+      </div>
       <nav data-i18n-label="navLabel">
         <a href="#mission" data-nav="mission" aria-current="page"><span data-icon="target"></span><span data-i18n="mission"></span></a>
         <a href="#leaderboard" data-nav="leaderboard"><span data-icon="trophy"></span><span data-i18n="leaderboard"></span></a>
@@ -26,7 +31,7 @@
     <p id="language-status" class="shell language-status" role="status"></p>
   </header>
   <main class="shell" id="app"></main>
-  <footer class="site-footer"><div class="shell"><span><span data-i18n="gameTitle"></span> · <span data-i18n="fieldTraining"></span></span><span id="save-status"><span class="status-dot"></span> <span id="save-message"></span></span></div></footer>
+  <footer class="site-footer"><div class="shell"><span data-i18n="companyCredit"></span><span id="save-status"><span class="status-dot"></span> <span id="save-message"></span></span></div></footer>
   <dialog id="instructions" aria-labelledby="instructions-title">
     <form method="dialog" class="dialog-close"><button class="icon-button" data-i18n-label="closeInstructions" data-icon="close"></button></form>
     <span class="eyebrow" data-i18n="missionBriefing"></span>

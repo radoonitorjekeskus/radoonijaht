@@ -1,5 +1,7 @@
 export const messages = {
   en: {
+    companyLogo: 'Radoonitõrjekeskus logo',
+    companyCredit: 'Made by Radoonitõrjekeskus · radoonitorjekeskus.ee',
     gameTitle: 'Radon Hazard Hunt',
     brandTitle: 'RADON <strong>HAZARD HUNT</strong>',
     heroTitle: 'Radon<br>Hazard <em>Hunt</em>',
@@ -188,6 +190,8 @@ export const messages = {
     csvDrawing: 'The objects in the data file do not match the drawing for {site}.',
   },
   et: {
+    companyLogo: 'Radoonitõrjekeskus logo',
+    companyCredit: 'Valmistanud Radoonitõrjekeskus · radoonitorjekeskus.ee',
     gameTitle: 'Radon Hazard Hunt',
     brandTitle: 'RADON <strong>HAZARD HUNT</strong>',
     heroTitle: 'Radon<br>Hazard <em>Hunt</em>',
