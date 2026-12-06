@@ -38,7 +38,6 @@ h1:focus, #fix-question:focus { outline: none; }
 .company-logo { display: block; max-width: 100%; }
 .company-logo img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 5px; }
 .header-logo { width: 294px; }
-.start-logo { width: 550px; margin-bottom: 16px; }
 .brand { display: inline-block; font-size: .88rem; font-weight: 750; letter-spacing: .045em; text-decoration: none; line-height: 1.15; white-space: nowrap; }
 .brand strong { color: var(--amber); }
 .brand small { text-transform: uppercase; display: block; color: var(--faint); font-size: .57rem; letter-spacing: .18em; margin-top: 5px; }
@@ -315,7 +314,6 @@ dialog h2 { margin-top: 7px; }
 @media (max-width: 640px) {
   .header-inner { flex-wrap: wrap; gap: 6px; padding: 10px 0 7px; }
   .header-logo { width: 274px; }
-  .start-logo { margin-bottom: 18px; }
   nav { width: 100%; justify-content: space-between; gap: 3px; }
   nav a { flex: 1; padding: 8px 5px; font-size: .81rem; }
   nav a > [data-icon] { display: none; }

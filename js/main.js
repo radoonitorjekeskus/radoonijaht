@@ -111,7 +111,6 @@ function missionActionLabel(nickname) {
 
 function startScreen() {
   return `<div class="start-layout">
-    <a class="company-logo start-logo" href="https://radoonitorjekeskus.ee/" target="_blank" rel="noopener noreferrer"><img src="assets/logo.jpg" width="900" height="92" alt="${escape(t('companyLogo'))}"></a>
     <section class="hero">
       <div class="hero-copy">
         <span class="eyebrow hero-label"><span></span> ${t('heroLabel')}</span>
