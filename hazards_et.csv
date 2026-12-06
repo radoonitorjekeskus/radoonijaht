@@ -8,11 +8,11 @@ s1_exhaust_fan,house_slab,Võimas köögi õhupuhasti ilma värske õhu sissevoo
 s1_roof_window,house_slab,Katuseaken pööningul,0,decoy,Radoon tuleb pinnasest. Katus ei ole sissepääsutee.,,0
 s1_window_condensation,house_slab,Kondensaat magamistoa aknal,0,other_issue,"See on niiskusprobleem, mitte radooni sissepääsutee.",,0
 s1_wifi_router,house_slab,WiFi-ruuter riiulil,0,decoy,Raadiolainetel pole radooniga mingit pistmist.,,0
-s2_earth_floor,house_basement,Paljas pinnas roomamisruumi põrandal,1,entry_route,"Pinnaspõrand eraldab radooni vabalt roomamisruumi, kust see tõuseb ülemistesse ruumidesse.",Kata pinnas radoonitõkkekilega; tuuluta roomamisruumi või lisa kilealune väljatõmme.,10
-s2_blocked_vents,house_basement,Kinni pandud roomamisruumi tuuluti avad,1,pressure_driver,"Kui avad on kinni, koguneb radoon roomamisruumi, selle asemel et välisõhuga lahjeneda.",Ava tuuluti avad või paigalda roomamisruumile väike väljatõmbeventilaator.,10
+s2_earth_floor,house_basement,Paljas pinnas tuulutatavas põrandaaluses,1,entry_route,"Paljas pinnas eraldab radooni vabalt põrandaalusesse, kust see tõuseb ülemistesse ruumidesse.",Kata pinnas radoonitõkkekilega; tuuluta põrandaalust või lisa kilealune väljatõmme.,10
+s2_blocked_vents,house_basement,Põrandaaluse tuulutusavad kinni pandud,1,pressure_driver,"Kui avad on kinni, koguneb radoon põrandaalusesse, selle asemel et välisõhuga lahjeneda.",Ava tuulutusavad või paigalda põrandaalusele väike väljatõmbeventilaator.,10
 s2_hollow_block_wall,house_basement,Õõnesbetoonplokkidest keldrisein,1,entry_route,Pinnasegaas liigub õõnesplokkide tühimikes ja lekib välja seina ülaosas või müürisegu vuukides.,Tihenda plokkide ülaosa ja vuugid; vajadusel lisa väljatõmme seina õõnsustest.,15
 s2_wall_crack,house_basement,Pragu maa-aluses keldriseinas,1,entry_route,Maa-alused seinad on pinnasega kontaktis; praod lasevad pinnasegaasi sisse.,Tihenda pragu ja kata sein seestpoolt.,10
-s2_hatch,house_basement,Lahtine luuk roomamisruumi ja elutoa vahel,1,entry_route,Tihendamata luuk ühendab radoonirikka roomamisruumi õhu otse eluruumiga.,Paigalda tihendiga õhupidav luuk.,15
+s2_hatch,house_basement,Lahtine luuk põrandaaluse ja elutoa vahel,1,entry_route,Tihendamata luuk ühendab radoonirikka põrandaaluse õhu otse eluruumiga.,Paigalda tihendiga õhupidav luuk.,15
 s2_sump_pit,house_basement,Avatud drenaažikaev keldripõrandas,1,entry_route,Avatud kaev on auk otse pinnasesse ja dreenkihti.,Sulge õhupidava kaanega; kaevu saab kasutada ka ventilaatoriga radoonikaevuna.,15
 s2_fireplace,house_basement,Kamin ilma välisõhu juurdevooluta,1,pressure_driver,"Põlev tuli tõmbab korstnast välja palju toaõhku ja tekitab alarõhu, mis imeb sisse pinnasegaasi.",Juhi kaminale eraldi põlemisõhk väljast.,15
 s2_drilled_well,house_basement,Vesi puurkaevust,1,water_source,"Sügavate puurkaevude põhjavees võib olla radooni, mis eraldub duši all õhku.","Mõõda radoonisisaldust vees; kui see on kõrge, paigalda õhustusfilter.",20
