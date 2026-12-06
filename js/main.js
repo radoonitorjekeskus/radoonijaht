@@ -1,6 +1,9 @@
 import { loadHazards } from './hazards.js';
 import { levels, sceneMarkup } from './scenes.js';
-import { badges, getResult, huntLives, makeQuestions, selectObject, startHunt, tick, unlockThreshold } from './game.js';
+import {
+  badges, dailyChallenge, endHuntEarly, getResult, huntLives, huntSeconds, makeQuestions,
+  millisecondsPerDay, pointsForHazard, selectObject, startHunt, tick, unlockThreshold,
+} from './game.js';
 import { findPlayer, readProgress, saveLeaderboardEntry, saveProgress, selectPlayer } from './storage.js';
 import { icon } from './icons.js';
 
@@ -17,6 +20,14 @@ let answer;
 let result;
 let phase = 'start';
 let timer;
+let challengeTimer;
+
+const hintAfterSeconds = 60;
+const rangerHints = {
+  house_slab: 'Start where the building touches the ground. Look along the floor and where services pass through it.',
+  house_basement: 'Look below the living space. Think about how air near the soil could reach the rooms above.',
+  office_ground: 'Follow the paths air could take from lower levels, and look for places with little fresh air.',
+};
 
 const number = new Intl.NumberFormat('en');
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
@@ -51,6 +62,16 @@ function levelCards(activePlayer) {
   }).join('');
 }
 
+function refreshDailyChallenge() {
+  const target = document.querySelector('#daily-target');
+  if (!target) return;
+  const now = new Date();
+  const challenge = dailyChallenge(catalog.byId.values(), now);
+  const site = levels.find(level => level.id === challenge.scene);
+  target.textContent = challenge.label + ' · ' + site.title;
+  challengeTimer = setTimeout(refreshDailyChallenge, millisecondsPerDay - now.getTime() % millisecondsPerDay);
+}
+
 function startScreen() {
   const hasMission = player?.mission && !player.mission.complete;
   return `<div class="start-layout">
@@ -64,6 +85,11 @@ function startScreen() {
           <div class="start-controls"><input id="nickname" name="nickname" required maxlength="24" placeholder="Enter your nickname" autocomplete="off" value="${escape(nicknameDraft)}"><button class="button primary">${hasMission ? 'Resume mission' : 'Start mission'}${icon('arrow')}</button></div>
         </form>
         <button class="text-button" data-action="instructions">${icon('help')} How to play</button>
+        <section class="daily-challenge panel" aria-labelledby="daily-title">
+          <h2 id="daily-title">${icon('target')} Daily challenge</h2>
+          <p><strong id="daily-target"></strong></p>
+          <p>Find it during the hunt for double hazard points.</p>
+        </section>
       </div>
       <div class="hero-drawing panel">
         <div class="drawing-header"><span>${icon('layers')} BUILDING CROSS-SECTION</span><span>LEVEL 01</span></div>
@@ -84,9 +110,14 @@ function huntScreen() {
       <div class="hud-stat">${icon('zap')}<div><span>Hunt points</span><strong id="hunt-points"></strong></div></div>
       <div class="hud-stat"><div><span>Lives</span><strong id="hunt-lives" class="hearts" role="img"></strong></div></div>
       <div class="hud-progress"><label for="hunt-progress">Hazards found <strong id="hunt-count"></strong></label><progress id="hunt-progress" max="${hunt.hazards.length}"></progress></div>
+      <div id="hunt-stop">${action('end-hunt', "I'm done – end hunt")}</div>
     </div>
     <div class="hunt-layout">
       <section class="panel stage"><div class="drawing-header"><span>${icon('layers')} SITE CROSS-SECTION</span><span>${catalog.byScene.get(level.id).length} OBJECTS</span></div>
+        <div class="ranger">
+          <div class="ranger-avatar" aria-hidden="true"><span class="ranger-helmet"></span><span class="ranger-face"></span><span class="ranger-jacket"></span></div>
+          <div class="ranger-balloon"><strong>Radon Ranger</strong><p id="ranger-tip" aria-live="polite">I’ll share a field tip after one minute.</p></div>
+        </div>
         <div class="scene-scroll">${sceneMarkup(level, catalog.byScene.get(level.id))}</div>
         <div class="drawing-footer"><span><span class="status-dot"></span> Select a marked object to inspect it</span><span class="scroll-hint">Swipe to pan</span></div>
       </section>
@@ -103,11 +134,18 @@ function updateHunt() {
   const timeText = Math.floor(hunt.secondsLeft / 60) + ':' + String(hunt.secondsLeft % 60).padStart(2, '0');
   if (time.textContent !== timeText) time.textContent = timeText;
   time.classList.toggle('urgent', hunt.secondsLeft <= 15);
-  const points = document.querySelector('#hunt-points');
-  if (points.textContent !== '') {
-    if (!hunt.endReason || !document.querySelector('#hunt-next').hidden) return;
+  const tip = document.querySelector('#ranger-tip');
+  if (!hunt.endReason && huntSeconds - hunt.secondsLeft >= hintAfterSeconds) {
+    const hint = rangerHints[currentLevel().id];
+    if (tip.textContent !== hint) {
+      tip.textContent = hint;
+      tip.closest('.ranger').classList.add('has-hint');
+    }
   }
-  paintHunt();
+  if (document.querySelector('#hunt-points').textContent === '' ||
+      (hunt.endReason && document.querySelector('#hunt-next').hidden)) {
+    paintHunt();
+  }
 }
 
 function paintHunt() {
@@ -129,7 +167,7 @@ function paintHunt() {
   if (feedback.dataset.item !== (item?.id ?? '')) {
     feedback.dataset.item = item?.id ?? '';
     feedback.innerHTML = item ? `<div class="note ${item.isHazard ? 'positive' : 'negative'}">
-      <span class="eyebrow">${item.isHazard ? icon('check') + ' HAZARD FOUND · +' + item.points + ' POINTS' : icon('close') + ' DECOY · −1 HEART'}</span>
+      <span class="eyebrow">${item.isHazard ? icon('check') + ' HAZARD FOUND · +' + pointsForHazard(hunt, item) + ' POINTS' + (item.id === hunt.challengeId ? ' · DAILY CHALLENGE' : '') : icon('close') + ' DECOY · −1 HEART'}</span>
       <h3>${escape(item.label)}</h3><p>${escape(item.explanation)}</p></div>`
       : `<div class="empty-note">${icon('target')}<p>Inspect a marked object to see what it means for radon.</p></div>`;
   }
@@ -139,14 +177,19 @@ function paintHunt() {
     end.textContent = { all: 'All hazards found.', time: 'Time is up.', lives: 'All hearts used.' }[hunt.endReason];
     const next = document.querySelector('#hunt-next');
     next.hidden = false;
-    next.querySelector('button').firstChild.textContent = hunt.found.length ? 'Continue to Fix-it' : 'See results';
+    const button = next.querySelector('button');
+    button.firstChild.textContent = hunt.found.length ? 'Continue to Fix-it' : 'See results';
+    const stop = document.querySelector('#hunt-stop');
+    if (stop.contains(document.activeElement)) button.focus();
+    stop.hidden = true;
   }
 }
 
 function openLevel(index) {
   clearInterval(timer);
   levelIndex = index;
-  hunt = startHunt(catalog.byScene.get(currentLevel().id));
+  const challenge = dailyChallenge(catalog.byId.values());
+  hunt = startHunt(catalog.byScene.get(currentLevel().id), performance.now(), challenge.id);
   phase = 'hunt';
   render(true);
   timer = setInterval(updateHunt, 200);
@@ -161,6 +204,18 @@ function inspect(group) {
   }
   updateHunt();
   if (hunt.endReason && document.activeElement === group) document.querySelector('#hunt-next button').focus();
+}
+
+function advanceToFix() {
+  clearInterval(timer);
+  questions = makeQuestions(hunt.found, catalog.mitigations);
+  answer = undefined;
+  if (!questions.length) {
+    finishLevel();
+    return;
+  }
+  phase = 'fix';
+  render(true);
 }
 
 function fixScreen() {
@@ -254,6 +309,7 @@ function profileScreen() {
 
 function render(focus = false) {
   if (!catalog) return;
+  clearTimeout(challengeTimer);
   const route = currentRoute();
   document.querySelectorAll('[data-nav]').forEach(link => {
     if (link.dataset.nav === route) link.setAttribute('aria-current', 'page');
@@ -264,6 +320,7 @@ function render(focus = false) {
   else {
     app.innerHTML = { start: startScreen, hunt: huntScreen, fix: fixScreen, result: resultScreen }[phase]();
     if (phase === 'hunt') updateHunt();
+    else if (phase === 'start') refreshDailyChallenge();
   }
   if (focus) {
     window.scrollTo(0, 0);
@@ -316,15 +373,14 @@ app.addEventListener('click', event => {
     case 'instructions':
       dialog.showModal();
       break;
+    case 'end-hunt':
+      if (phase !== 'hunt' || hunt.endReason) return;
+      endHuntEarly(hunt);
+      if (hunt.endReason === 'early') advanceToFix();
+      else updateHunt();
+      break;
     case 'fix':
-      if (!hunt.endReason) return;
-      questions = makeQuestions(hunt.found, catalog.mitigations);
-      answer = undefined;
-      if (!questions.length) finishLevel();
-      else {
-        phase = 'fix';
-        render(true);
-      }
+      if (phase === 'hunt' && hunt.endReason) advanceToFix();
       break;
     case 'next-fix':
       hunt.questionIndex++;

@@ -1,6 +1,7 @@
 export const huntSeconds = 90;
 export const huntLives = 3;
 export const unlockThreshold = 0.7;
+export const millisecondsPerDay = 86_400_000;
 
 export const badges = [
   { id: 'rookie', name: 'Radon Rookie', icon: 'flag', description: 'Finish the first level.' },
@@ -13,11 +14,37 @@ export function calculateScore(hazardPoints, fixesCorrect, secondsLeft) {
   return hazardPoints + fixesCorrect * 5 + secondsLeft;
 }
 
-export function startHunt(objects, now = performance.now()) {
+export function dailyChallenge(objects, date = new Date()) {
+  const hazards = [...objects].filter(item => item.isHazard);
+  if (!hazards.length) return undefined;
+  const day = Math.floor(date.getTime() / millisecondsPerDay);
+  const cycle = Math.floor(day / hazards.length);
+  const index = day - cycle * hazards.length;
+  if (hazards.length < 3) return hazards[index];
+  const order = challengeOrder(hazards, cycle);
+
+  // Avoid a repeat where two shuffled cycles meet.
+  if (index < 2 && order[0] === challengeOrder(hazards, cycle - 1).at(-1)) {
+    [order[0], order[1]] = [order[1], order[0]];
+  }
+  return order[index];
+}
+
+function challengeOrder(hazards, seed) {
+  const order = [...hazards];
+  for (let i = order.length - 1; i > 0; i--) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const j = Math.floor((seed / 2 ** 32) * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+export function startHunt(objects, now = performance.now(), challengeId = '') {
   return {
     hazards: objects.filter(item => item.isHazard), found: [], selected: new Set(),
     lives: huntLives, hazardPoints: 0, secondsLeft: huntSeconds,
-    deadline: now + huntSeconds * 1000, endReason: '',
+    deadline: now + huntSeconds * 1000, endReason: '', challengeId,
     fixesCorrect: 0, questionIndex: 0,
   };
 }
@@ -28,13 +55,24 @@ export function tick(hunt, now = performance.now()) {
   if (hunt.secondsLeft === 0) hunt.endReason = 'time';
 }
 
+export function endHuntEarly(hunt, now = performance.now()) {
+  tick(hunt, now);
+  if (hunt.endReason) return;
+  hunt.secondsLeft = 0;
+  hunt.endReason = 'early';
+}
+
+export function pointsForHazard(hunt, item) {
+  return item.points * (item.id === hunt.challengeId ? 2 : 1);
+}
+
 export function selectObject(hunt, item, now = performance.now()) {
   tick(hunt, now);
   if (hunt.endReason || hunt.selected.has(item.id)) return false;
   hunt.selected.add(item.id);
   if (item.isHazard) {
     hunt.found.push(item);
-    hunt.hazardPoints += item.points;
+    hunt.hazardPoints += pointsForHazard(hunt, item);
     if (hunt.found.length === hunt.hazards.length) hunt.endReason = 'all';
   } else {
     hunt.lives--;
