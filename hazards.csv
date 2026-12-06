@@ -1,0 +1,29 @@
+id,scene,label,is_hazard,category,explanation,mitigation,points
+s1_slab_crack,house_slab,Crack in the concrete floor slab,1,entry_route,Soil gas under the house contains radon. Any crack in the floor slab lets it flow straight into the room.,"Seal the crack with elastic sealant; if the level stays high, add sub-slab suction (radon sump + fan).",10
+s1_wall_floor_joint,house_slab,Gap at the wall-floor joint,1,entry_route,The joint between the floor slab and the foundation wall is one of the most common radon entry routes.,Seal the joint with elastic sealant or radon-proof tape.,10
+s1_sewer_pipe,house_slab,Unsealed sewer pipe through the floor,1,entry_route,The gap around a pipe that goes through the slab is a direct channel from the soil into the house.,Seal the pipe penetration with a collar or elastic sealant.,10
+s1_floor_drain,house_slab,Floor drain with a dry water trap,1,entry_route,"Without water in the trap, the drain connects the room to the drainage layer under the slab.",Keep the water trap filled or fit a drain with a radon/odour seal.,15
+s1_cable_duct,house_slab,Cable duct coming up through the floor,1,entry_route,Open cable ducts are hidden channels through the slab.,Seal the duct ends and the gap around the duct.,15
+s1_exhaust_fan,house_slab,Strong kitchen hood with no fresh-air inlet,1,pressure_driver,"Extract without supply air creates negative pressure indoors, which sucks soil gas in through every gap.",Add fresh-air inlets or balanced ventilation with heat recovery.,15
+s1_roof_window,house_slab,Roof window in the attic,0,decoy,Radon comes from the ground. The roof is not an entry route.,,0
+s1_window_condensation,house_slab,Condensation on the bedroom window,0,other_issue,"This is a humidity problem, not a radon entry route.",,0
+s1_wifi_router,house_slab,Wi-Fi router on the shelf,0,decoy,Radio waves have nothing to do with radon.,,0
+s2_earth_floor,house_basement,Bare soil floor in the crawl space,1,entry_route,"A soil floor releases radon freely into the crawl space, and from there it rises into the rooms above.",Cover the soil with a radon membrane; ventilate the crawl space or add suction under the membrane.,10
+s2_blocked_vents,house_basement,Blocked crawl-space vents,1,pressure_driver,"When the vents are closed, radon builds up in the crawl space instead of being diluted outdoors.",Reopen the vents or install a small extract fan for the crawl space.,10
+s2_hollow_block_wall,house_basement,Hollow concrete block basement wall,1,entry_route,Soil gas travels through the cavities of hollow blocks and leaks out at the top or through mortar joints.,"Seal the top of the blocks and the joints; if needed, add suction from the wall cavities.",15
+s2_wall_crack,house_basement,Crack in the basement wall below ground,1,entry_route,Below-ground walls are in contact with the soil; cracks let soil gas in.,Seal the crack and coat the wall on the inside.,10
+s2_hatch,house_basement,Loose hatch between crawl space and living room,1,entry_route,An unsealed hatch connects radon-rich crawl-space air directly with the living space.,Fit an airtight hatch with a gasket.,15
+s2_sump_pit,house_basement,Open drainage pit in the basement floor,1,entry_route,An open pit is a hole straight into the soil and the drainage layer.,Close it with an airtight lid; the pit can also be used as a radon sump with a fan.,15
+s2_fireplace,house_basement,Fireplace with no outdoor air supply,1,pressure_driver,"A burning fire pulls a lot of indoor air up the chimney, creating negative pressure that draws in soil gas.",Provide a dedicated outdoor combustion-air supply to the fireplace.,15
+s2_drilled_well,house_basement,Water from a drilled well,1,water_source,"Groundwater from deep drilled wells can contain radon, which is released into the air during showering.","Measure radon in the water; if it is high, install an aeration filter.",20
+s2_roof_stain,house_basement,Damp stain on the upstairs ceiling,0,other_issue,"A roof leak causes moisture damage, but it is not a radon entry route.",,0
+s2_old_fusebox,house_basement,Old electrical panel,0,other_issue,"A fire-safety issue, not a radon issue.",,0
+s2_bookshelf,house_basement,Bookshelf against an upstairs wall,0,decoy,Furniture does not let radon in.,,0
+s3_riser_gaps,office_ground,Gaps around heating pipes from the basement,1,entry_route,Pipe risers run from the basement through the floor; unsealed gaps carry basement air upward.,Seal the gaps around the risers.,10
+s3_basement_door,office_ground,Basement door to the stairwell left open,1,pressure_driver,Warm air rising in the stairwell (stack effect) pulls radon-rich basement air up into the building.,"Fit a self-closing, airtight basement door.",15
+s3_sealed_vents,office_ground,Ventilation grilles taped over after renovation,1,pressure_driver,"Without air exchange, radon that leaks in accumulates in the room.",Restore natural ventilation or install mechanical ventilation.,10
+s3_basement_floor,office_ground,Cracked old basement floor,1,entry_route,"An old cracked floor in the basement lets soil gas in, which then rises to the ground floor.","Seal the cracks; if levels stay high, add sub-slab suction.",10
+s3_cleanout,office_ground,Open sewer cleanout cap in the basement,1,entry_route,An open cleanout connects the building to the sewer and the soil around it.,Put the cap back on and seal it.,15
+s3_printer,office_ground,Laser printer,0,other_issue,"Printers can emit ozone and dust, but they are not a radon source.",,0
+s3_air_conditioner,office_ground,Wall-mounted air conditioner,0,decoy,A split air conditioner recirculates indoor air; it does not bring radon in.,,0
+s3_top_floor_window,office_ground,Open window on the top floor,0,decoy,"Radon problems are concentrated in basements and ground floors, not upper floors.",,0
