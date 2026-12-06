@@ -4,10 +4,10 @@ export const unlockThreshold = 0.7;
 export const millisecondsPerDay = 86_400_000;
 
 export const badges = [
-  { id: 'rookie', name: 'Radon Rookie', icon: 'flag', description: 'Finish the first level.' },
-  { id: 'sharp', name: 'Sharp Eye', icon: 'target', description: 'Find every hazard in a scene without selecting a decoy.' },
-  { id: 'seal', name: 'Seal Master', icon: 'shield', description: 'Get every fix right in a scene with at least one fix.' },
-  { id: 'zero', name: 'Zero Bq', icon: 'star', description: 'Earn three stars on every level in one mission.' },
+  { id: 'rookie', icon: 'flag' },
+  { id: 'sharp', icon: 'target' },
+  { id: 'seal', icon: 'shield' },
+  { id: 'zero', icon: 'star' },
 ];
 
 export function calculateScore(hazardPoints, fixesCorrect, secondsLeft) {
@@ -92,8 +92,11 @@ function shuffle(items) {
 
 export function makeQuestions(found, mitigations) {
   return found.map(item => ({
-    item,
-    options: shuffle([item.mitigation, ...shuffle(mitigations.filter(option => option !== item.mitigation)).slice(0, 2)]),
+    itemId: item.id,
+    options: shuffle([
+      item.id,
+      ...shuffle(mitigations.filter(option => option.mitigation !== item.mitigation)).slice(0, 2).map(option => option.id),
+    ]),
   }));
 }
 

@@ -6,10 +6,18 @@ import {
 } from './game.js';
 import { findPlayer, readProgress, saveLeaderboardEntry, saveProgress, selectPlayer } from './storage.js';
 import { icon } from './icons.js';
+import { translate } from './i18n.js';
 
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#instructions');
 const data = readProgress();
+const languageKey = 'radon-hazard-hunt-language';
+const languageButtons = document.querySelectorAll('[data-language]');
+const languageStatus = document.querySelector('#language-status');
+const catalogs = new Map();
+let language = readLanguage();
+let languageRequest = 0;
+let storageAvailable = true;
 let catalog;
 let player = findPlayer(data, data.current ?? '');
 let nicknameDraft = player?.name ?? '';
@@ -23,18 +31,20 @@ let timer;
 let challengeTimer;
 
 const hintAfterSeconds = 60;
-const rangerHints = {
-  house_slab: 'Start where the building touches the ground. Look along the floor and where services pass through it.',
-  house_basement: 'Look below the living space. Think about how air near the soil could reach the rooms above.',
-  office_ground: 'Follow the paths air could take from lower levels, and look for places with little fresh air.',
-};
+const t = (key, values) => translate(language, key, values);
+const levelTitle = level => t('level_' + level.id);
+const padLevel = count => String(count).padStart(2, '0');
+const levelNumber = index => t('levelNumber', { level: padLevel(index + 1) });
+const levelPhase = key => t('levelPhase', {
+  level: padLevel(levelIndex + 1), total: padLevel(levels.length), phase: t(key),
+});
+let number;
+let date;
 
-const number = new Intl.NumberFormat('en');
-const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
 const escape = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
-const stars = count => `<span class="stars" role="img" aria-label="${count} out of 3 stars">${[1, 2, 3].map(i => icon('star', i <= count ? 'earned' : '')).join('')}</span>`;
+const stars = count => `<span class="stars" role="img" aria-label="${t('starRating', { count })}">${[1, 2, 3].map(i => icon('star', i <= count ? 'earned' : '')).join('')}</span>`;
 const action = (name, label, style = 'secondary', symbol = '') =>
   `<button class="button ${style}" data-action="${name}">${label}${symbol ? icon(symbol) : ''}</button>`;
 const heading = (eyebrow, title, copy = '') =>
@@ -42,8 +52,22 @@ const heading = (eyebrow, title, copy = '') =>
 const currentLevel = () => levels[levelIndex];
 const currentRoute = () => ['leaderboard', 'profile'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'mission';
 
+function readLanguage() {
+  try {
+    return localStorage.getItem(languageKey) === 'et' ? 'et' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
+function renderSaveStatus() {
+  document.querySelector('#save-status').classList.toggle('storage-unavailable', !storageAvailable);
+  document.querySelector('#save-message').textContent = t(storageAvailable ? 'saved' : 'storageUnavailable');
+}
+
 function persist() {
-  if (!saveProgress(data)) document.querySelector('#save-status').textContent = 'Browser storage unavailable. Progress lasts for this session.';
+  storageAvailable = saveProgress(data);
+  renderSaveStatus();
 }
 
 function blankMission() {
@@ -55,9 +79,9 @@ function levelCards(activePlayer) {
     const locked = index >= (activePlayer?.unlocked ?? 1);
     const rating = activePlayer?.stars[index] ?? 0;
     return `<article class="level-card panel">
-      <div class="level-card-top"><span class="tile-icon">${icon(level.icon)}</span><span class="level-state${locked ? ' locked' : ''}">${locked ? icon('lock') + ' Locked' : rating ? icon('check') + ' Surveyed' : '<span class="status-dot"></span> Available'}</span></div>
-      <span class="eyebrow">LEVEL 0${index + 1}</span><h3>${level.title}</h3>
-      <p>${level.description}</p>${rating ? stars(rating) : ''}
+      <div class="level-card-top"><span class="tile-icon">${icon(level.icon)}</span><span class="level-state${locked ? ' locked' : ''}">${locked ? icon('lock') + ' ' + t('locked') : rating ? icon('check') + ' ' + t('surveyed') : '<span class="status-dot"></span> ' + t('available')}</span></div>
+      <span class="eyebrow">${levelNumber(index)}</span><h3>${levelTitle(level)}</h3>
+      <p>${t('levelDesc_' + level.id)}</p>${rating ? stars(rating) : ''}
     </article>`;
   }).join('');
 }
@@ -68,7 +92,7 @@ function refreshDailyChallenge() {
   const now = new Date();
   const challenge = dailyChallenge(catalog.byId.values(), now);
   const site = levels.find(level => level.id === challenge.scene);
-  target.textContent = challenge.label + ' · ' + site.title;
+  target.textContent = t('dailyTarget', { hazard: challenge.label, site: levelTitle(site) });
   challengeTimer = setTimeout(refreshDailyChallenge, millisecondsPerDay - now.getTime() % millisecondsPerDay);
 }
 
@@ -77,51 +101,51 @@ function startScreen() {
   return `<div class="start-layout">
     <section class="hero">
       <div class="hero-copy">
-        <span class="eyebrow hero-label"><span></span> INTERACTIVE FIELD TRAINING</span>
-        <h1 tabindex="-1">Radon<br>Hazard <em>Hunt</em></h1>
-        <p>Inspect three buildings, spot where radon gets in, and choose the right fixes.</p>
-        <form id="start-form">
-          <label for="nickname">Player nickname</label>
-          <div class="start-controls"><input id="nickname" name="nickname" required maxlength="24" placeholder="Enter your nickname" autocomplete="off" value="${escape(nicknameDraft)}"><button class="button primary">${hasMission ? 'Resume mission' : 'Start mission'}${icon('arrow')}</button></div>
+        <span class="eyebrow hero-label"><span></span> ${t('heroLabel')}</span>
+        <h1 tabindex="-1">${t('heroTitle')}</h1>
+        <p>${t('heroCopy')}</p>
+        <form id="start-form" novalidate>
+          <label for="nickname">${t('nickname')}</label>
+          <div class="start-controls"><input id="nickname" name="nickname" required maxlength="24" placeholder="${t('nicknamePlaceholder')}" autocomplete="off" value="${escape(nicknameDraft)}"><button class="button primary">${t(hasMission ? 'resumeMission' : 'startMission')}${icon('arrow')}</button></div>
         </form>
-        <button class="text-button" data-action="instructions">${icon('help')} How to play</button>
+        <button class="text-button" data-action="instructions">${icon('help')} ${t('howToPlay')}</button>
         <section class="daily-challenge panel" aria-labelledby="daily-title">
-          <h2 id="daily-title">${icon('target')} Daily challenge</h2>
+          <h2 id="daily-title">${icon('target')} ${t('dailyChallenge')}</h2>
           <p><strong id="daily-target"></strong></p>
-          <p>Find it during the hunt for double hazard points.</p>
+          <p>${t('dailyCopy')}</p>
         </section>
       </div>
       <div class="hero-drawing panel">
-        <div class="drawing-header"><span>${icon('layers')} BUILDING CROSS-SECTION</span><span>LEVEL 01</span></div>
-        ${sceneMarkup(levels[0], catalog.byScene.get(levels[0].id), true)}
-        <div class="drawing-footer"><span><span class="status-dot"></span> Slab-on-ground house</span><span>01 / 03</span></div>
+        <div class="drawing-header"><span>${icon('layers')} ${t('buildingSection')}</span><span>${levelNumber(0)}</span></div>
+        ${sceneMarkup(levels[0], catalog.byScene.get(levels[0].id), language, true)}
+        <div class="drawing-footer"><span><span class="status-dot"></span> ${levelTitle(levels[0])}</span><span>01 / 03</span></div>
       </div>
     </section>
-    <aside class="brief panel"><span class="tile-icon">${icon('info')}</span><div><h2>Field briefing</h2><p>Radon is a radioactive gas from the soil. It can enter through parts of a building that touch the ground.</p></div><div class="reference"><strong>300 <small>Bq/m³</small></strong><span>Estonian indoor reference level</span></div></aside>
-    <section class="training"><div class="section-heading"><span class="eyebrow">MISSION ROUTE</span><h2>Training sites</h2></div><div class="level-grid">${levelCards(player)}</div></section>
+    <aside class="brief panel"><span class="tile-icon">${icon('info')}</span><div><h2>${t('fieldBriefing')}</h2><p>${t('radonBriefing')}</p></div><div class="reference"><strong>${t('referenceValue')} <small>${t('referenceUnit')}</small></strong><span>${t('referenceLabel')}</span></div></aside>
+    <section class="training"><div class="section-heading"><span class="eyebrow">${t('missionRoute')}</span><h2>${t('trainingSites')}</h2></div><div class="level-grid">${levelCards(player)}</div></section>
   </div>`;
 }
 
 function huntScreen() {
   const level = currentLevel();
-  return `${heading(`LEVEL 0${levelIndex + 1} / 03 · HUNT PHASE`, level.title, 'Select objects in the drawing that could let radon in or cause it to build up.')}
+  return `${heading(levelPhase('huntPhase'), levelTitle(level), t('huntCopy'))}
     <div class="hud panel">
-      <div class="hud-stat">${icon('clock')}<div><span>Time left</span><strong id="hunt-time"></strong></div></div>
-      <div class="hud-stat">${icon('zap')}<div><span>Hunt points</span><strong id="hunt-points"></strong></div></div>
-      <div class="hud-stat"><div><span>Lives</span><strong id="hunt-lives" class="hearts" role="img"></strong></div></div>
-      <div class="hud-progress"><label for="hunt-progress">Hazards found <strong id="hunt-count"></strong></label><progress id="hunt-progress" max="${hunt.hazards.length}"></progress></div>
-      <div id="hunt-stop">${action('end-hunt', "I'm done – end hunt")}</div>
+      <div class="hud-stat">${icon('clock')}<div><span>${t('timeLeft')}</span><strong id="hunt-time"></strong></div></div>
+      <div class="hud-stat">${icon('zap')}<div><span>${t('huntPoints')}</span><strong id="hunt-points"></strong></div></div>
+      <div class="hud-stat"><div><span>${t('lives')}</span><strong id="hunt-lives" class="hearts" role="img"></strong></div></div>
+      <div class="hud-progress"><label for="hunt-progress">${t('hazardsFound')} <strong id="hunt-count"></strong></label><progress id="hunt-progress" max="${hunt.hazards.length}"></progress></div>
+      <div id="hunt-stop">${action('end-hunt', t('endHunt'))}</div>
     </div>
     <div class="hunt-layout">
-      <section class="panel stage"><div class="drawing-header"><span>${icon('layers')} SITE CROSS-SECTION</span><span>${catalog.byScene.get(level.id).length} OBJECTS</span></div>
+      <section class="panel stage"><div class="drawing-header"><span>${icon('layers')} ${t('siteSection')}</span><span>${t('objectCount', { count: catalog.byScene.get(level.id).length })}</span></div>
         <div class="ranger">
           <div class="ranger-avatar" aria-hidden="true"><span class="ranger-helmet"></span><span class="ranger-face"></span><span class="ranger-jacket"></span></div>
-          <div class="ranger-balloon"><strong>Radon Ranger</strong><p id="ranger-tip" aria-live="polite">I’ll share a field tip after one minute.</p></div>
+          <div class="ranger-balloon"><strong>${t('ranger')}</strong><p id="ranger-tip" aria-live="polite">${t('rangerWaiting')}</p></div>
         </div>
-        <div class="scene-scroll">${sceneMarkup(level, catalog.byScene.get(level.id))}</div>
-        <div class="drawing-footer"><span><span class="status-dot"></span> Select a marked object to inspect it</span><span class="scroll-hint">Swipe to pan</span></div>
+        <div class="scene-scroll">${sceneMarkup(level, catalog.byScene.get(level.id), language)}</div>
+        <div class="drawing-footer"><span><span class="status-dot"></span> ${t('inspectPrompt')}</span><span class="scroll-hint">${t('swipe')}</span></div>
       </section>
-      <aside class="panel feedback-panel"><h2>Inspection notes</h2><p id="hunt-end" role="status" hidden></p><div id="hunt-feedback" aria-live="polite"></div><div id="hunt-next" hidden>${action('fix', hunt.found.length ? 'Continue to Fix-it' : 'See results', 'primary', 'arrow')}</div></aside>
+      <aside class="panel feedback-panel"><h2>${t('inspectionNotes')}</h2><p id="hunt-end" role="status" hidden></p><div id="hunt-feedback" aria-live="polite"></div><div id="hunt-next" hidden>${action('fix', t(hunt.found.length ? 'continueFix' : 'seeResults'), 'primary', 'arrow')}</div></aside>
     </div>`;
 }
 
@@ -135,8 +159,8 @@ function updateHunt() {
   if (time.textContent !== timeText) time.textContent = timeText;
   time.classList.toggle('urgent', hunt.secondsLeft <= 15);
   const tip = document.querySelector('#ranger-tip');
-  if (!hunt.endReason && huntSeconds - hunt.secondsLeft >= hintAfterSeconds) {
-    const hint = rangerHints[currentLevel().id];
+  if (huntSeconds - hunt.secondsLeft >= hintAfterSeconds) {
+    const hint = t('ranger_' + currentLevel().id);
     if (tip.textContent !== hint) {
       tip.textContent = hint;
       tip.closest('.ranger').classList.add('has-hint');
@@ -151,7 +175,7 @@ function updateHunt() {
 function paintHunt() {
   document.querySelector('#hunt-points').textContent = hunt.hazardPoints;
   const lives = document.querySelector('#hunt-lives');
-  lives.setAttribute('aria-label', hunt.lives + ' of ' + huntLives + ' lives left');
+  lives.setAttribute('aria-label', t('livesLeft', { count: hunt.lives, total: huntLives }));
   lives.innerHTML = Array.from({ length: huntLives }, (_, index) => icon('heart', index < hunt.lives ? 'full' : '')).join('');
   document.querySelector('#hunt-count').textContent = hunt.found.length + ' / ' + hunt.hazards.length;
   document.querySelector('#hunt-progress').value = hunt.found.length;
@@ -163,22 +187,22 @@ function paintHunt() {
     group.setAttribute('tabindex', selected || hunt.endReason ? '-1' : '0');
   });
   const feedback = document.querySelector('#hunt-feedback');
-  const item = hunt.feedback;
+  const item = catalog.byId.get(hunt.feedback?.id);
   if (feedback.dataset.item !== (item?.id ?? '')) {
     feedback.dataset.item = item?.id ?? '';
     feedback.innerHTML = item ? `<div class="note ${item.isHazard ? 'positive' : 'negative'}">
-      <span class="eyebrow">${item.isHazard ? icon('check') + ' HAZARD FOUND · +' + pointsForHazard(hunt, item) + ' POINTS' + (item.id === hunt.challengeId ? ' · DAILY CHALLENGE' : '') : icon('close') + ' DECOY · −1 HEART'}</span>
+      <span class="eyebrow">${item.isHazard ? icon('check') + ' ' + t(item.id === hunt.challengeId ? 'challengeFound' : 'hazardFound', { points: pointsForHazard(hunt, item) }) : icon('close') + ' ' + t('decoy')}</span>
       <h3>${escape(item.label)}</h3><p>${escape(item.explanation)}</p></div>`
-      : `<div class="empty-note">${icon('target')}<p>Inspect a marked object to see what it means for radon.</p></div>`;
+      : `<div class="empty-note">${icon('target')}<p>${t('inspectionEmpty')}</p></div>`;
   }
   if (hunt.endReason) {
     const end = document.querySelector('#hunt-end');
     end.hidden = false;
-    end.textContent = { all: 'All hazards found.', time: 'Time is up.', lives: 'All hearts used.' }[hunt.endReason];
+    end.textContent = t('huntEnd_' + hunt.endReason);
     const next = document.querySelector('#hunt-next');
     next.hidden = false;
     const button = next.querySelector('button');
-    button.firstChild.textContent = hunt.found.length ? 'Continue to Fix-it' : 'See results';
+    button.firstChild.textContent = t(hunt.found.length ? 'continueFix' : 'seeResults');
     const stop = document.querySelector('#hunt-stop');
     if (stop.contains(document.activeElement)) button.focus();
     stop.hidden = true;
@@ -208,7 +232,7 @@ function inspect(group) {
 
 function advanceToFix() {
   clearInterval(timer);
-  questions = makeQuestions(hunt.found, catalog.mitigations);
+  questions = makeQuestions(hunt.found.map(({ id }) => catalog.byId.get(id)), catalog.mitigations);
   answer = undefined;
   if (!questions.length) {
     finishLevel();
@@ -220,19 +244,21 @@ function advanceToFix() {
 
 function fixScreen() {
   const question = questions[hunt.questionIndex];
+  const item = catalog.byId.get(question.itemId);
   const answered = answer !== undefined;
-  return `${heading(`LEVEL 0${levelIndex + 1} / 03 · FIX-IT PHASE`, 'Choose the right fix', currentLevel().title)}
+  const correctAnswer = question.options[answer] === question.itemId;
+  return `${heading(levelPhase('fixPhase'), t('chooseFix'), levelTitle(currentLevel()))}
     <section class="panel fix-panel">
-      <div class="fix-top"><span class="eyebrow">FIX ${hunt.questionIndex + 1} / ${questions.length}</span><span>${icon('zap')} +5 points per correct fix</span></div>
-      <progress aria-label="Fix-it progress" max="${questions.length}" value="${hunt.questionIndex + Number(answered)}"></progress>
-      <h2 tabindex="-1" id="fix-question">${escape(question.item.label)}</h2><p>${escape(question.item.explanation)}</p>
+      <div class="fix-top"><span class="eyebrow">${t('fixCount', { index: hunt.questionIndex + 1, total: questions.length })}</span><span>${icon('zap')} ${t('fixPoints')}</span></div>
+      <progress aria-label="${t('fixProgress')}" max="${questions.length}" value="${hunt.questionIndex + Number(answered)}"></progress>
+      <h2 tabindex="-1" id="fix-question">${escape(item.label)}</h2><p>${escape(item.explanation)}</p>
       <div class="options">${question.options.map((option, index) => {
-        const correct = option === question.item.mitigation;
+        const correct = option === question.itemId;
         const chosen = index === answer;
         const state = answered ? correct ? ' correct' : chosen ? ' incorrect' : '' : '';
-        return `<button class="option${state}" data-option="${index}"${answered ? ' disabled' : ''}><span class="option-letter">${'ABC'[index]}</span><span>${escape(option)}</span>${state ? icon(correct ? 'check' : 'close') : ''}</button>`;
+        return `<button class="option${state}" data-option="${index}"${answered ? ' disabled' : ''}><span class="option-letter">${t('optionLetters')[index]}</span><span>${escape(catalog.byId.get(option).mitigation)}</span>${state ? icon(correct ? 'check' : 'close') : ''}</button>`;
       }).join('')}</div>
-      ${answered ? `<div class="fix-feedback ${question.options[answer] === question.item.mitigation ? 'positive' : 'negative'}" role="status">${question.options[answer] === question.item.mitigation ? 'Correct mitigation. +5 points.' : 'Correct mitigation: ' + escape(question.item.mitigation)}</div><div class="actions">${action('next-fix', hunt.questionIndex + 1 === questions.length ? 'See results' : 'Next fix', 'primary', 'arrow')}</div>` : ''}
+      ${answered ? `<div class="fix-feedback ${correctAnswer ? 'positive' : 'negative'}" role="status">${correctAnswer ? t('fixCorrect') : t('fixIncorrect', { mitigation: escape(item.mitigation) })}</div><div class="actions">${action('next-fix', t(hunt.questionIndex + 1 === questions.length ? 'seeResults' : 'nextFix'), 'primary', 'arrow')}</div>` : ''}
     </section>`;
 }
 
@@ -264,47 +290,50 @@ function resultScreen() {
   const level = currentLevel();
   const canAdvance = player.mission.next > levelIndex;
   const finished = canAdvance && levelIndex === levels.length - 1;
-  const status = finished ? 'Mission complete' : 'Level complete';
+  const status = t(finished ? 'missionComplete' : result.passed ? 'levelComplete' : 'levelFinished');
   const next = canAdvance
-    ? finished ? '<a href="#leaderboard" class="button primary">Leaderboard' + icon('arrow') + '</a>'
-      : action('next-level', 'Next level', 'primary', 'arrow')
-    : action('retry', 'Retry level', 'primary', 'arrow');
+    ? finished ? `<a href="#leaderboard" class="button primary">${t('leaderboard')}${icon('arrow')}</a>`
+      : action('next-level', t('nextLevel'), 'primary', 'arrow')
+    : action('retry', t('retryLevel'), 'primary', 'arrow');
   const total = player.mission.scores.reduce((sum, score) => sum + score, 0);
-  return `${heading(`LEVEL 0${levelIndex + 1} / 03 · RESULTS`, status, level.title)}
+  return `${heading(levelPhase('results'), status, levelTitle(level))}
     <section class="panel result-panel">
       <div class="celebration">${stars(result.stars)}</div>
       <div class="metrics">
-        <div><span>Hazards found</span><strong>${hunt.found.length} / ${hunt.hazards.length}</strong></div>
-        <div><span>Correct fixes</span><strong>${hunt.fixesCorrect} / ${hunt.found.length}</strong></div>
-        <div><span>Time bonus</span><strong>+${hunt.secondsLeft}</strong></div>
-        <div><span>Level score</span><strong>${number.format(result.score)}</strong></div>
+        <div><span>${t('hazardsFound')}</span><strong>${hunt.found.length} / ${hunt.hazards.length}</strong></div>
+        <div><span>${t('correctFixes')}</span><strong>${hunt.fixesCorrect} / ${hunt.found.length}</strong></div>
+        <div><span>${t('timeBonus')}</span><strong>+${hunt.secondsLeft}</strong></div>
+        <div><span>${t('levelScore')}</span><strong>${number.format(result.score)}</strong></div>
       </div>
-      <p>${finished ? `Total mission score: <strong>${number.format(total)} points</strong>.` : canAdvance ? 'The next site is unlocked.' : `Find at least ${Math.ceil(hunt.hazards.length * unlockThreshold)} hazards to unlock the next site.`}</p>
-      <div class="actions">${next}${canAdvance ? action('retry', 'Retry level') : ''}${action('home', 'Mission overview', 'text-button')}</div>
+      <p>${finished ? t('totalScore', { score: number.format(total) }) : canAdvance ? t('nextUnlocked') : t('unlockHint', { count: Math.ceil(hunt.hazards.length * unlockThreshold) })}</p>
+      <div class="actions">${next}${canAdvance ? action('retry', t('retryLevel')) : ''}${action('home', t('missionOverview'), 'text-button')}</div>
     </section>
     <div class="result-details">
-      <section class="panel detail-panel"><h2>Missed hazards</h2>${result.missed.length ? `<ul class="review-list">${result.missed.map(item => `<li><strong>${escape(item.label)}</strong><p>${escape(item.explanation)}</p></li>`).join('')}</ul>` : '<p>You found every hazard in this scene.</p>'}</section>
-      <section class="panel detail-panel"><h2>New badges</h2>${result.newBadges.length ? result.newBadges.map(badge => `<div class="new-badge"><span class="tile-icon">${icon(badge.icon)}</span><div><strong>${badge.name}</strong><p>${badge.description}</p></div></div>`).join('') : '<p>No new badges this level.</p>'}</section>
+      <section class="panel detail-panel"><h2>${t('missedHazards')}</h2>${result.missed.length ? `<ul class="review-list">${result.missed.map(({ id }) => {
+        const item = catalog.byId.get(id);
+        return `<li><strong>${escape(item.label)}</strong><p>${escape(item.explanation)}</p></li>`;
+      }).join('')}</ul>` : `<p>${t('noneMissed')}</p>`}</section>
+      <section class="panel detail-panel"><h2>${t('newBadges')}</h2>${result.newBadges.length ? result.newBadges.map(badge => `<div class="new-badge"><span class="tile-icon">${icon(badge.icon)}</span><div><strong>${t('badge_' + badge.id)}</strong><p>${t('badgeDesc_' + badge.id)}</p></div></div>`).join('') : `<p>${t('noNewBadges')}</p>`}</section>
     </div>`;
 }
 
 function leaderboardScreen() {
-  return `${heading('FIELD TRAINING', 'Leaderboard', 'The top 10 completed missions, with each player’s best score.')}
+  return `${heading(t('fieldTraining'), t('leaderboard'), t('leaderboardCopy'))}
     <section class="panel leaderboard">
-      ${data.leaderboard.length ? `<table><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Date</th></tr></thead><tbody>
+      ${data.leaderboard.length ? `<table><thead><tr><th scope="col">${t('rank')}</th><th scope="col">${t('player')}</th><th scope="col">${t('score')}</th><th scope="col">${t('date')}</th></tr></thead><tbody>
       ${data.leaderboard.map((entry, index) => `<tr><td>${index + 1}</td><th scope="row">${escape(entry.name)}</th><td>${number.format(entry.score)}</td><td><time datetime="${escape(entry.date)}">${date.format(new Date(entry.date))}</time></td></tr>`).join('')}</tbody></table>`
-        : `<div class="empty-state"><span class="tile-icon">${icon('trophy')}</span><h2>No scores yet</h2><p>Finish all three levels to record your first score.</p><a class="button primary" href="#mission">Mission${icon('arrow')}</a></div>`}
+        : `<div class="empty-state"><span class="tile-icon">${icon('trophy')}</span><h2>${t('noScores')}</h2><p>${t('firstScore')}</p><a class="button primary" href="#mission">${t('mission')}${icon('arrow')}</a></div>`}
     </section>`;
 }
 
 function profileScreen() {
-  return `${heading('FIELD TRAINING', 'Player profile', player ? `Showing progress for <strong>${escape(player.name)}</strong>.` : 'Enter a nickname on the mission screen to start tracking your progress.')}
-    <div class="section-heading"><h2>Badges</h2><span>${player?.badges.length ?? 0} / ${badges.length} earned</span></div>
+  return `${heading(t('fieldTraining'), t('playerProfile'), player ? t('profilePlayer', { name: escape(player.name) }) : t('profileEmpty'))}
+    <div class="section-heading"><h2>${t('badges')}</h2><span>${t('badgesEarned', { count: player?.badges.length ?? 0, total: badges.length })}</span></div>
     <div class="badge-grid">${badges.map(badge => {
       const earned = player?.badges.includes(badge.id);
-      return `<article class="panel badge-card"><span class="tile-icon${earned ? ' earned' : ''}">${icon(badge.icon)}</span><div><h3>${badge.name}</h3><p>${badge.description}</p></div><span class="level-state ${earned ? '' : 'locked'}">${icon(earned ? 'check' : 'lock')}${earned ? 'Earned' : 'Locked'}</span></article>`;
+      return `<article class="panel badge-card"><span class="tile-icon${earned ? ' earned' : ''}">${icon(badge.icon)}</span><div><h3>${t('badge_' + badge.id)}</h3><p>${t('badgeDesc_' + badge.id)}</p></div><span class="level-state ${earned ? '' : 'locked'}">${icon(earned ? 'check' : 'lock')}${t(earned ? 'earned' : 'locked')}</span></article>`;
     }).join('')}</div>
-    <div class="section-heading profile-levels"><h2>Site progress</h2></div><div class="level-grid">${levelCards(player)}</div>`;
+    <div class="section-heading profile-levels"><h2>${t('siteProgress')}</h2></div><div class="level-grid">${levelCards(player)}</div>`;
 }
 
 function render(focus = false) {
@@ -334,7 +363,7 @@ app.addEventListener('submit', event => {
   const field = event.target.elements.nickname;
   const nickname = field.value.trim();
   if (!nickname) {
-    field.setCustomValidity('Enter a nickname.');
+    field.setCustomValidity(t('nicknameRequired'));
     field.reportValidity();
     return;
   }
@@ -350,7 +379,7 @@ app.addEventListener('input', event => {
   event.target.setCustomValidity('');
   nicknameDraft = event.target.value;
   const activePlayer = findPlayer(data, nicknameDraft);
-  const label = activePlayer?.mission && !activePlayer.mission.complete ? 'Resume mission' : 'Start mission';
+  const label = t(activePlayer?.mission && !activePlayer.mission.complete ? 'resumeMission' : 'startMission');
   event.target.form.querySelector('button').firstChild.textContent = label;
 });
 
@@ -364,7 +393,7 @@ app.addEventListener('click', event => {
   if (option && phase === 'fix' && answer === undefined) {
     answer = Number(option.dataset.option);
     const question = questions[hunt.questionIndex];
-    if (question.options[answer] === question.item.mitigation) hunt.fixesCorrect++;
+    if (question.options[answer] === question.itemId) hunt.fixesCorrect++;
     render();
     app.querySelector('[data-action="next-fix"]').focus();
     return;
@@ -414,12 +443,58 @@ app.addEventListener('keydown', event => {
 window.addEventListener('hashchange', () => render(true));
 document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon); });
 
-try {
-  const loaded = await loadHazards();
-  levels.forEach(level => sceneMarkup(level, loaded.byScene.get(level.id)));
-  catalog = loaded;
-  render();
-} catch (error) {
-  app.innerHTML = `${heading('MISSION SETUP', 'Mission data unavailable')}
-    <p role="alert">${escape(error.message)} Serve this folder with <code>py -m http.server 8000</code> and open <code>http://localhost:8000</code>.</p>`;
+function renderChrome() {
+  document.documentElement.lang = language;
+  document.title = t('gameTitle');
+  number = new Intl.NumberFormat(language);
+  date = new Intl.DateTimeFormat(language === 'et' ? 'et-EE' : 'en-GB', { dateStyle: 'medium' });
+  document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = t(node.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(node => { node.innerHTML = t(node.dataset.i18nHtml); });
+  document.querySelectorAll('[data-i18n-label]').forEach(node => { node.setAttribute('aria-label', t(node.dataset.i18nLabel)); });
+  languageButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.language === language)));
+  renderSaveStatus();
 }
+
+async function chooseLanguage(next) {
+  const request = ++languageRequest;
+  languageStatus.textContent = '';
+  if (catalog && next === language) return;
+  if (!catalog) {
+    language = next;
+    renderChrome();
+    app.innerHTML = `<p role="status">${t('loading')}</p>`;
+  }
+  let loaded = catalogs.get(next);
+  try {
+    if (!loaded) {
+      loaded = await loadHazards(next);
+      levels.forEach(level => sceneMarkup(level, loaded.byScene.get(level.id), next));
+      catalogs.set(next, loaded);
+    }
+  } catch (error) {
+    if (request !== languageRequest) return;
+    if (catalog) languageStatus.textContent = t('switchFailed');
+    else app.innerHTML = `${heading(t('setup'), t('dataUnavailable'))}
+      <p role="alert">${escape(error.message)} ${t('dataHelp')}</p>`;
+    return;
+  }
+  if (request !== languageRequest) return;
+
+  const pan = app.querySelector('.scene-scroll')?.scrollLeft;
+  language = next;
+  catalog = loaded;
+  try {
+    localStorage.setItem(languageKey, language);
+  } catch {
+    // The chosen language still applies for this session.
+  }
+  renderChrome();
+  render();
+  const scene = app.querySelector('.scene-scroll');
+  if (scene && pan !== undefined) scene.scrollLeft = pan;
+}
+
+languageButtons.forEach(button => {
+  button.addEventListener('click', () => chooseLanguage(button.dataset.language));
+});
+chooseLanguage(language);
