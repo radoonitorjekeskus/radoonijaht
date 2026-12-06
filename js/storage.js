@@ -2,6 +2,8 @@ import { badges } from './game.js';
 import { levels } from './scenes.js';
 
 const storageKey = 'radon-hazard-hunt-v1';
+const storageVersion = 2;
+const legacyLevelIds = ['house_slab', 'house_basement', 'workplace_basement'];
 const maxStoredLength = 1_000_000;
 const maxLeaderboardEntries = 10;
 const maxLevelScore = 1000;
@@ -15,34 +17,54 @@ const emptyData = () => ({ players: [], leaderboard: [], current: '' });
 const boundedInteger = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const validNickname = name => typeof name === 'string' && name.length <= maxNicknameLength &&
   name.length > 0 && name === name.trim() && !/[\r\n]/.test(name);
-const validLevelValues = (values, max) => Array.isArray(values) && values.length === levelCount &&
+const validLevelValues = (values, max, count = levelCount) => Array.isArray(values) && values.length === count &&
   values.every(value => boundedInteger(value, 0, max));
 
-function readMission(mission, unlocked) {
-  if (!mission || !boundedInteger(mission.next, 0, levelCount) ||
-      mission.complete !== (mission.next === levelCount) ||
-      unlocked < Math.min(mission.next + 1, levelCount) ||
-      !validLevelValues(mission.scores, maxLevelScore) || !validLevelValues(mission.stars, 3)) {
+function readMission(mission, unlocked, count = levelCount) {
+  if (!mission || !boundedInteger(mission.next, 0, count) ||
+      mission.complete !== (mission.next === count) ||
+      unlocked < Math.min(mission.next + 1, count) ||
+      !validLevelValues(mission.scores, maxLevelScore, count) || !validLevelValues(mission.stars, 3, count)) {
     return null;
   }
   const { next, scores, stars, complete } = mission;
   return { next, scores, stars, complete };
 }
 
-function readPlayers(players) {
+function migrateLevelValues(values) {
+  return levels.map(level => values[legacyLevelIds.indexOf(level.id)] ?? 0);
+}
+
+function readPlayers(players, legacy) {
+  const count = legacy ? legacyLevelIds.length : levelCount;
   const valid = [];
   const names = new Set();
   for (const player of Array.isArray(players) ? players : []) {
-    if (!player || !validNickname(player.name) || !boundedInteger(player.unlocked, 1, levelCount) ||
-        !validLevelValues(player.scores, maxLevelScore) || !validLevelValues(player.stars, 3)) continue;
-    const { name, unlocked, stars, scores, mission } = player;
+    if (!player || !validNickname(player.name) || !boundedInteger(player.unlocked, 1, count) ||
+        !validLevelValues(player.scores, maxLevelScore, count) || !validLevelValues(player.stars, 3, count)) continue;
+    const { name, unlocked, stars, scores } = player;
     const key = nicknameKey(name);
     if (names.has(key)) continue;
     names.add(key);
     const earned = Array.isArray(player.badges) && player.badges.length <= badgeIds.size
       ? [...new Set(player.badges.filter(id => badgeIds.has(id)))]
       : [];
-    valid.push({ name, unlocked, badges: earned, stars, scores, mission: readMission(mission, unlocked) });
+    const mission = readMission(player.mission, unlocked, count);
+    if (legacy) {
+      const lastUnlocked = levels.findIndex(level => level.id === legacyLevelIds[unlocked - 1]);
+      const crawl = levels.findIndex(level => level.id === 'house_crawl');
+      valid.push({
+        name, unlocked: lastUnlocked + 1, badges: earned,
+        stars: migrateLevelValues(stars), scores: migrateLevelValues(scores),
+        // Resume at the first new site while retaining best results for the old sites.
+        mission: mission && {
+          next: Math.min(mission.next, crawl), complete: false,
+          stars: migrateLevelValues(mission.stars), scores: migrateLevelValues(mission.scores),
+        },
+      });
+    } else {
+      valid.push({ name, unlocked, badges: earned, stars, scores, mission });
+    }
   }
   return valid;
 }
@@ -66,8 +88,11 @@ export function readProgress() {
     if (!raw || raw.length > maxStoredLength) return emptyData();
     const saved = JSON.parse(raw);
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return emptyData();
-    const data = { players: readPlayers(saved.players), leaderboard: readLeaderboard(saved.leaderboard), current: '' };
+    const legacy = saved.version === undefined;
+    if (!legacy && saved.version !== storageVersion) return emptyData();
+    const data = { players: readPlayers(saved.players, legacy), leaderboard: readLeaderboard(saved.leaderboard), current: '' };
     if (validNickname(saved.current)) data.current = findPlayer(data, saved.current)?.name ?? '';
+    if (legacy) saveProgress(data);
     return data;
   } catch {
     // The game can still run when browser storage is unavailable.
@@ -77,7 +102,7 @@ export function readProgress() {
 
 export function saveProgress(data) {
   try {
-    const raw = JSON.stringify(data);
+    const raw = JSON.stringify({ ...data, version: storageVersion });
     if (raw.length > maxStoredLength) return false;
     localStorage.setItem(storageKey, raw);
     return true;

@@ -53,6 +53,8 @@ nav a[aria-current] { color: var(--amber); background: #ffca7212; }
 .language-status:not(:empty) { padding-bottom: 10px; }
 .site-footer { border-top: 1px solid #2a394d; color: var(--faint); font-size: .8rem; }
 .site-footer .shell { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 22px; padding-block: 19px; }
+.site-footer a { color: var(--muted); }
+.site-footer a:hover, .site-footer a[aria-current] { color: var(--amber); }
 .status-dot { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: var(--green); vertical-align: .1em; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .eyebrow, .drawing-header, .room-label {
@@ -109,7 +111,7 @@ nav a[aria-current] { color: var(--amber); background: #ffca7212; }
 .training .section-heading h2 { margin-top: 4px; }
 .section-heading h2 { font-size: 1.48rem; }
 .section-heading > span:not(.eyebrow) { color: var(--muted); }
-.level-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.level-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px; }
 .level-card { padding: 16px 17px; }
 .level-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 15px; }
 .level-state { color: var(--green); display: inline-flex; align-items: center; gap: 4px; font-size: .72rem; white-space: nowrap; }
@@ -215,6 +217,13 @@ progress::-moz-progress-bar { background: var(--amber-strong); border-radius: 8p
 .scene-svg .accent-line { fill: none; stroke: #d3e2ef; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .scene-svg .pipe-outer, .scene-svg .pipe-inner { fill: none; stroke: #a7bfd1; stroke-width: 11; stroke-linejoin: round; }
 .scene-svg .pipe-inner { stroke: #405d75; stroke-width: 7; }
+.scene-svg .timber { fill: #675849; stroke: #baa38a; stroke-width: 1.6; }
+.scene-svg .timber-joists { fill: none; stroke: #bfaa97; stroke-width: 4; }
+.scene-svg .insulation { fill: none; stroke: #d3b88a; stroke-width: 1.4; }
+.scene-svg .airflow { fill: none; stroke: #7ccee1; stroke-width: 2; stroke-dasharray: 6 4; stroke-linecap: round; }
+.scene-svg .stair-flight { fill: none; stroke: #b6c6d6; stroke-width: 2.5; stroke-linejoin: round; }
+.scene-svg .snow { fill: #a7bed0; stroke: #e2ebf5; stroke-width: 1.4; }
+.scene-svg .detail-box { stroke: #658099; stroke-width: 1.3; }
 .room-label { fill: #bcc9d8; font-size: 11px; }
 .scene-object[role="button"] { cursor: pointer; touch-action: manipulation; outline: none; }
 .scene-object[aria-disabled="true"] { cursor: default; }
@@ -231,6 +240,19 @@ progress::-moz-progress-bar { background: var(--amber-strong); border-radius: 8p
 .scene-object.decoy .target-ring { stroke: #acb7c8; opacity: .65; }
 .scene-object.decoy .target-dot { fill: #546272; stroke: #aab8ca; }
 .fix-panel, .result-panel { max-width: 850px; padding: clamp(16px, 3.5vw, 32px); }
+.site-file { max-width: 850px; padding: clamp(16px, 3.5vw, 32px); }
+.site-file .actions span { color: var(--muted); font-size: .85rem; }
+.fact-line { margin-top: 12px; color: var(--muted); }
+.fact-line strong { display: block; color: var(--text); font-size: .84em; }
+.fact-sources { display: block; color: var(--muted); font-size: .84em; }
+.fact-sources a, .source-list a { color: var(--amber); }
+.note .fact-line { border-top: 1px solid var(--line); padding-top: 9px; font-size: .9rem; }
+.rules-card { margin-top: 17px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-deep); }
+.rules-card h2 { font-size: 1.12rem; }
+.rules-optional { margin: 3px 0 7px; color: var(--muted); font-size: .85rem; }
+.sources-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+.source-list { display: grid; gap: 8px; padding-left: 20px; margin: 12px 0; }
+.source-list + h2 { margin-top: 20px; }
 .fix-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 14px; }
 .fix-top span:last-child { color: var(--muted); font-size: .82rem; }
 .fix-panel h2 { margin: 19px 0 8px; }

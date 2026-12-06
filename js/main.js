@@ -1,12 +1,13 @@
 import { loadHazards } from './hazards.js';
 import { levels, sceneMarkup } from './scenes.js';
 import {
-  badges, dailyChallenge, endHuntEarly, getResult, huntLives, huntSeconds, makeQuestions,
-  millisecondsPerDay, pointsForHazard, selectObject, startHunt, tick,
+  answerRules, badges, dailyChallenge, endHuntEarly, getResult, huntLives, huntSeconds, makeQuestions,
+  millisecondsPerDay, pointsForHazard, rulesBonus, selectObject, startHunt, tick,
 } from './game.js';
 import { findPlayer, maxNicknameLength, readProgress, saveLeaderboardEntry, saveProgress, selectPlayer } from './storage.js';
 import { icon } from './icons.js';
 import { translate } from './i18n.js';
+import { factSources, hazardFacts, levelFacts, passiveFixes, sourceGroups, sourcePageFacts, sources } from './facts.js';
 
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#instructions');
@@ -50,7 +51,15 @@ const action = (name, label, style = 'secondary', symbol = '') =>
 const heading = (eyebrow, title, copy = '') =>
   `<div class="page-heading"><span class="eyebrow">${eyebrow}</span><h1 tabindex="-1">${title}</h1>${copy ? `<p>${copy}</p>` : ''}</div>`;
 const currentLevel = () => levels[levelIndex];
-const currentRoute = () => ['leaderboard', 'profile'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'mission';
+const currentRoute = () => ['leaderboard', 'profile', 'sources'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'mission';
+
+const sourceLink = (id, short = false) => `<a href="${escape(sources[id])}" target="_blank" rel="noopener noreferrer">${t((short ? 'sourceShort_' : 'source_') + id)}</a>`;
+
+function factLine(ids, title = '') {
+  const refs = [...new Set(ids.flatMap(id => factSources[id]))];
+  return `<p class="fact-line">${title ? `<strong>${title}</strong> ` : ''}${ids.map(id => t('fact_' + id)).join(' ')}
+    <span class="fact-sources">${refs.map(id => sourceLink(id, true)).join(' · ')}</span></p>`;
+}
 
 function readLanguage() {
   try {
@@ -79,7 +88,7 @@ function persist() {
 }
 
 function blankMission() {
-  return { next: 0, scores: [0, 0, 0], stars: [0, 0, 0], complete: false };
+  return { next: 0, scores: Array(levels.length).fill(0), stars: Array(levels.length).fill(0), complete: false };
 }
 
 function levelCards(activePlayer) {
@@ -130,12 +139,23 @@ function startScreen() {
       <div class="hero-drawing panel">
         <div class="drawing-header"><span>${icon('layers')} ${t('buildingSection')}</span><span>${levelNumber(0)}</span></div>
         ${sceneMarkup(levels[0], catalog.byScene.get(levels[0].id), language, true)}
-        <div class="drawing-footer"><span><span class="status-dot"></span> ${levelTitle(levels[0])}</span><span>01 / 03</span></div>
+        <div class="drawing-footer"><span><span class="status-dot"></span> ${levelTitle(levels[0])}</span><span>${padLevel(1)} / ${padLevel(levels.length)}</span></div>
       </div>
     </section>
     <aside class="brief panel"><span class="tile-icon">${icon('info')}</span><div><h2>${t('fieldBriefing')}</h2><p>${t('radonBriefing')}</p></div><div class="reference"><strong>${t('referenceValue')} <small>${t('referenceUnit')}</small></strong><span>${t('referenceLabel')}</span></div></aside>
     <section class="training"><div class="section-heading"><span class="eyebrow">${t('missionRoute')}</span><h2>${t('trainingSites')}</h2></div><div class="level-grid">${levelCards(player)}</div></section>
   </div>`;
+}
+
+function briefingScreen() {
+  const level = currentLevel();
+  return `${heading(levelPhase('briefingPhase'), levelTitle(level), t('levelDesc_' + level.id))}
+    <section class="panel site-file">
+      <h2>${t('siteFile')}</h2>
+      ${factLine(['K1'])}
+      ${factLine([levelFacts[level.id].briefing])}
+      <div class="actions">${action('start-hunt', t('startHunt'), 'primary', 'arrow')}<span>${t('briefingTimer', { seconds: huntSeconds })}</span></div>
+    </section>`;
 }
 
 function huntScreen() {
@@ -205,9 +225,11 @@ function paintHunt() {
   const item = catalog.byId.get(hunt.feedback?.id);
   if (feedback.dataset.item !== (item?.id ?? '')) {
     feedback.dataset.item = item?.id ?? '';
+    const facts = item?.isHazard && hazardFacts[item.id];
     feedback.innerHTML = item ? `<div class="note ${item.isHazard ? 'positive' : 'negative'}">
       <span class="eyebrow">${item.isHazard ? icon('check') + ' ' + t(item.id === hunt.challengeId ? 'challengeFound' : 'hazardFound', { points: pointsForHazard(hunt, item) }) : icon('close') + ' ' + t('decoy')}</span>
-      <h3>${escape(item.label)}</h3><p>${escape(item.explanation)}</p></div>`
+      <h3>${escape(item.label)}</h3><p>${escape(item.explanation)}</p>
+      ${facts ? factLine(facts, t('whyItMatters')) : ''}</div>`
       : `<div class="empty-note">${icon('target')}<p>${t('inspectionEmpty')}</p></div>`;
   }
   if (hunt.endReason) {
@@ -228,6 +250,11 @@ function paintHunt() {
 function openLevel(index) {
   clearInterval(timer);
   levelIndex = index;
+  phase = 'briefing';
+  render(true);
+}
+
+function beginHunt() {
   const challenge = dailyChallenge(catalog.byId.values());
   hunt = startHunt(catalog.byScene.get(currentLevel().id), performance.now(), challenge.id);
   phase = 'hunt';
@@ -261,28 +288,29 @@ function fixScreen() {
   const question = questions[hunt.questionIndex];
   const item = catalog.byId.get(question.itemId);
   const answered = answer !== undefined;
-  const correctAnswer = question.options[answer] === question.itemId;
+  const correctAnswer = question.options[answer]?.correct;
   return `${heading(levelPhase('fixPhase'), t('chooseFix'), levelTitle(currentLevel()))}
     <section class="panel fix-panel">
       <div class="fix-top"><span class="eyebrow">${t('fixCount', { index: hunt.questionIndex + 1, total: questions.length })}</span><span>${icon('zap')} ${t('fixPoints')}</span></div>
       <progress aria-label="${t('fixProgress')}" max="${questions.length}" value="${hunt.questionIndex + Number(answered)}"></progress>
       <h2 tabindex="-1" id="fix-question">${escape(item.label)}</h2><p>${escape(item.explanation)}</p>
       <div class="options">${question.options.map((option, index) => {
-        const correct = option === question.itemId;
+        const { correct } = option;
         const chosen = index === answer;
         const state = answered ? correct ? ' correct' : chosen ? ' incorrect' : '' : '';
-        return `<button class="option${state}" data-option="${index}"${answered ? ' disabled' : ''}><span class="option-letter">${t('optionLetters')[index]}</span><span>${escape(catalog.byId.get(option).mitigation)}</span>${state ? icon(correct ? 'check' : 'close') : ''}</button>`;
+        const label = option.key ? t(option.key) : catalog.byId.get(option.id)[option.field];
+        return `<button class="option${state}" data-option="${index}"${answered ? ' disabled' : ''}><span class="option-letter">${t('optionLetters')[index]}</span><span>${escape(label)}</span>${state ? icon(correct ? 'check' : 'close') : ''}</button>`;
       }).join('')}</div>
-      ${answered ? `<div class="fix-feedback ${correctAnswer ? 'positive' : 'negative'}" role="status">${correctAnswer ? t('fixCorrect') : t('fixIncorrect', { mitigation: escape(item.mitigation) })}</div><div class="actions">${action('next-fix', t(hunt.questionIndex + 1 === questions.length ? 'seeResults' : 'nextFix'), 'primary', 'arrow')}</div>` : ''}
+      ${answered ? `<div class="fix-feedback ${correctAnswer ? 'positive' : 'negative'}" role="status">${correctAnswer ? t('fixCorrect') : t('fixIncorrect', { mitigation: escape(item.mitigation) })}</div>
+        ${correctAnswer ? factLine(passiveFixes.has(item.id) ? ['K16', 'K13'] : ['K13']) : ''}
+        <div class="actions">${action('next-fix', t(hunt.questionIndex + 1 === questions.length ? 'seeResults' : 'nextFix'), 'primary', 'arrow')}</div>` : ''}
     </section>`;
 }
 
 function finishLevel() {
   result = getResult(hunt, levelIndex);
   const mission = player.mission;
-  mission.scores[levelIndex] = Math.max(mission.scores[levelIndex], result.score);
   mission.stars[levelIndex] = Math.max(mission.stars[levelIndex], result.stars);
-  player.scores[levelIndex] = Math.max(player.scores[levelIndex], result.score);
   player.stars[levelIndex] = Math.max(player.stars[levelIndex], result.stars);
   if (result.passed) {
     player.unlocked = Math.max(player.unlocked, Math.min(levels.length, levelIndex + 2));
@@ -292,17 +320,39 @@ function finishLevel() {
   result.newBadges = badges.filter(badge => result.earned.includes(badge.id) && !player.badges.includes(badge.id));
   player.badges.push(...result.newBadges.map(badge => badge.id));
 
-  if (mission.next === levels.length) {
-    mission.complete = true;
-    saveLeaderboardEntry(data, player.name, mission.scores.reduce((total, points) => total + points, 0));
-  }
-  persist();
+  mission.complete = mission.next === levels.length;
+  recordScore();
   phase = 'result';
   render(true);
 }
 
+function recordScore() {
+  const mission = player.mission;
+  mission.scores[levelIndex] = Math.max(mission.scores[levelIndex], result.score);
+  player.scores[levelIndex] = Math.max(player.scores[levelIndex], result.score);
+  if (mission.complete) {
+    saveLeaderboardEntry(data, player.name, mission.scores.reduce((total, points) => total + points, 0));
+  }
+  persist();
+}
+
+function rulesCard(rules) {
+  const answered = hunt.rulesAnswer !== null;
+  return `<section class="rules-card" aria-labelledby="rules-title">
+    <h2 id="rules-title">${t('knowRules')}</h2>
+    <p class="rules-optional">${t('rulesOptional', { points: rulesBonus })}</p>
+    <p>${t(rules.statement)}</p>
+    ${answered ? `<p id="rules-feedback" class="fix-feedback ${hunt.rulesAnswer ? 'positive' : 'negative'}" tabindex="-1">
+      ${t(hunt.rulesAnswer ? 'rulesCorrect' : 'rulesIncorrect', { points: result.rulesBonus })}</p>
+      ${factLine([rules.explanation])}`
+      : `<div class="actions"><button class="button secondary" data-rules="true">${t('rulesTrue')}</button>
+        <button class="button secondary" data-rules="false">${t('rulesFalse')}</button></div>`}
+  </section>`;
+}
+
 function resultScreen() {
   const level = currentLevel();
+  const rules = levelFacts[level.id];
   const canAdvance = player.mission.next > levelIndex;
   const isLastLevel = levelIndex === levels.length - 1;
   const finished = canAdvance && isLastLevel;
@@ -325,6 +375,8 @@ function resultScreen() {
         <div><span>${t('levelScore')}</span><strong>${number.format(result.score)}</strong></div>
       </div>
       <p>${summary}</p>
+      ${rules.result ? factLine([rules.result]) : ''}
+      ${rulesCard(rules)}
       <div class="actions">${next}${canAdvance ? action('retry', t('retryLevel')) : ''}${action('home', t('missionOverview'), 'text-button')}</div>
     </section>
     <div class="result-details">
@@ -355,6 +407,19 @@ function profileScreen() {
     <div class="section-heading profile-levels"><h2>${t('siteProgress')}</h2></div><div class="level-grid">${levelCards(player)}</div>`;
 }
 
+function sourcesScreen() {
+  return `${heading(t('sources'), t('sourcesHeading'))}
+    <div class="sources-layout">
+      <section class="panel detail-panel"><h2>${t('sourceFacts')}</h2>
+        ${sourcePageFacts.map(id => factLine([id])).join('')}
+      </section>
+      <section class="panel detail-panel">
+        ${Object.entries(sourceGroups).map(([group, ids]) => `<h2>${t('source_' + group)}</h2>
+          <ul class="source-list">${ids.map(id => `<li>${sourceLink(id)}</li>`).join('')}</ul>`).join('')}
+      </section>
+    </div>`;
+}
+
 function render(focus = false) {
   if (!catalog) return;
   clearTimeout(challengeTimer);
@@ -365,8 +430,9 @@ function render(focus = false) {
   });
   if (route === 'leaderboard') app.innerHTML = leaderboardScreen();
   else if (route === 'profile') app.innerHTML = profileScreen();
+  else if (route === 'sources') app.innerHTML = sourcesScreen();
   else {
-    app.innerHTML = { start: startScreen, hunt: huntScreen, fix: fixScreen, result: resultScreen }[phase]();
+    app.innerHTML = { start: startScreen, briefing: briefingScreen, hunt: huntScreen, fix: fixScreen, result: resultScreen }[phase]();
     if (phase === 'hunt') updateHunt();
     else if (phase === 'start') refreshDailyChallenge();
   }
@@ -410,14 +476,32 @@ app.addEventListener('click', event => {
   if (option && phase === 'fix' && answer === undefined) {
     answer = Number(option.dataset.option);
     const question = questions[hunt.questionIndex];
-    if (question.options[answer] === question.itemId) hunt.fixesCorrect++;
+    if (question.options[answer].correct) hunt.fixesCorrect++;
     render();
     app.querySelector('[data-action="next-fix"]').focus();
+    return;
+  }
+  const rulesOption = event.target.closest('[data-rules]');
+  if (rulesOption && phase === 'result') {
+    const { correct } = levelFacts[currentLevel().id];
+    if (answerRules(hunt, rulesOption.dataset.rules === 'true', correct)) {
+      if (hunt.rulesAnswer) {
+        const { score, rulesBonus: bonus } = getResult(hunt, levelIndex);
+        result.score = score;
+        result.rulesBonus = bonus;
+        recordScore();
+      }
+      render();
+      app.querySelector('#rules-feedback').focus();
+    }
     return;
   }
   switch (event.target.closest('[data-action]')?.dataset.action) {
     case 'instructions':
       dialog.showModal();
+      break;
+    case 'start-hunt':
+      if (phase === 'briefing') beginHunt();
       break;
     case 'end-hunt':
       if (phase !== 'hunt' || hunt.endReason) return;
@@ -465,7 +549,7 @@ function renderChrome() {
   document.title = t('gameTitle');
   number = new Intl.NumberFormat(language);
   date = new Intl.DateTimeFormat(language === 'et' ? 'et-EE' : 'en-GB', { dateStyle: 'medium' });
-  document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = t(node.dataset.i18n); });
+  document.querySelectorAll('[data-i18n]').forEach(node => { node.textContent = t(node.dataset.i18n, { points: rulesBonus }); });
   document.querySelectorAll('[data-i18n-html]').forEach(node => { node.innerHTML = t(node.dataset.i18nHtml); });
   document.querySelectorAll('[data-i18n-label]').forEach(node => { node.setAttribute('aria-label', t(node.dataset.i18nLabel)); });
   document.querySelectorAll('[data-i18n-alt]').forEach(node => { node.alt = t(node.dataset.i18nAlt); });

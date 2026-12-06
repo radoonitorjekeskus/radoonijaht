@@ -38,21 +38,22 @@ export function parseCSV(source, language = 'en') {
 
 export function readHazards(source, language = 'en') {
   const [header, ...records] = parseCSV(source.replace(/^\uFEFF/, ''), language);
-  if (header?.join(',') !== 'id,scene,label,is_hazard,category,explanation,mitigation,points') {
+  if (header?.join(',') !== 'id,scene,label,is_hazard,category,explanation,mitigation,points,wrong_1,wrong_2') {
     throw new Error(translate(language, 'csvColumns'));
   }
   const byScene = new Map(levels.map(({ id }) => [id, []]));
   const byId = new Map();
   for (const [index, record] of records.entries()) {
-    const [id, scene, label, flag, category, explanation, mitigation, pointsText] = record.map(cell => cell.trim());
+    const [id, scene, label, flag, category, explanation, mitigation, pointsText, wrong1, wrong2] = record.map(cell => cell.trim());
     const points = Number(pointsText);
     if (record.length !== header.length || !/^[\w-]+$/.test(id) || byId.has(id) || !byScene.has(scene)
       || !label || !category || !explanation || !['0', '1'].includes(flag)
       || !/^\d+$/.test(pointsText) || !Number.isSafeInteger(points)
-      || (flag === '1' ? !mitigation : points !== 0 || mitigation)) {
+      || (flag === '1' ? !mitigation : points !== 0 || mitigation || wrong1 || wrong2)
+      || (wrong1 && wrong2 && (wrong1 === wrong2 || wrong1 === mitigation || wrong2 === mitigation))) {
       throw new Error(translate(language, 'csvObject', { line: index + 2 }));
     }
-    const object = { id, scene, label, isHazard: flag === '1', category, explanation, mitigation, points };
+    const object = { id, scene, label, isHazard: flag === '1', category, explanation, mitigation, points, wrong1, wrong2 };
     byId.set(id, object);
     byScene.get(scene).push(object);
   }
@@ -60,6 +61,12 @@ export function readHazards(source, language = 'en') {
     .map(item => [item.mitigation, item])).values()];
   if (mitigations.length < 3 || [...byScene.values()].some(items => !items.some(item => item.isHazard))) {
     throw new Error(translate(language, 'csvMitigations'));
+  }
+  const correctFixes = new Set(mitigations.map(item => item.mitigation));
+  for (const [index, item] of [...byId.values()].entries()) {
+    if (correctFixes.has(item.wrong1) || correctFixes.has(item.wrong2)) {
+      throw new Error(translate(language, 'csvObject', { line: index + 2 }));
+    }
   }
   return { byScene, byId, mitigations };
 }
