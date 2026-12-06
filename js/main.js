@@ -140,6 +140,7 @@ function startScreen() {
 
 function huntScreen() {
   const level = currentLevel();
+  const challenge = catalog.byId.get(hunt.challengeId);
   return `${heading(levelPhase('huntPhase'), levelTitle(level), t('huntCopy'))}
     <div class="hud panel">
       <div class="hud-stat">${icon('clock')}<div><span>${t('timeLeft')}</span><strong id="hunt-time"></strong></div></div>
@@ -152,7 +153,9 @@ function huntScreen() {
       <section class="panel stage"><div class="drawing-header"><span>${icon('layers')} ${t('siteSection')}</span><span>${t('objectCount', { count: catalog.byScene.get(level.id).length })}</span></div>
         <div class="ranger">
           <div class="ranger-avatar" aria-hidden="true"><span class="ranger-helmet"></span><span class="ranger-face"></span><span class="ranger-jacket"></span></div>
-          <div class="ranger-balloon"><strong>${t('ranger')}</strong><p id="ranger-tip" aria-live="polite">${t('rangerWaiting')}</p></div>
+          <div class="ranger-balloon"><strong>${t('ranger')}</strong><p id="ranger-tip" aria-live="polite">${t('rangerWaiting')}</p>
+            ${challenge?.scene === level.id ? `<p class="hunt-daily-target">${t('huntDailyTarget', { hazard: escape(challenge.label) })}</p>` : ''}
+          </div>
         </div>
         <div class="scene-scroll">${sceneMarkup(level, catalog.byScene.get(level.id), language)}</div>
         <div class="drawing-footer"><span><span class="status-dot"></span> ${t('inspectPrompt')}</span><span class="scroll-hint">${t('swipe')}</span></div>
@@ -216,7 +219,8 @@ function paintHunt() {
     const button = next.querySelector('button');
     button.firstChild.textContent = t(hunt.found.length ? 'continueFix' : 'seeResults');
     const stop = document.querySelector('#hunt-stop');
-    if (stop.contains(document.activeElement)) button.focus();
+    const focused = document.activeElement;
+    if (stop.contains(focused) || focused?.matches('.scene-object[role="button"]')) button.focus();
     stop.hidden = true;
   }
 }
@@ -239,7 +243,6 @@ function inspect(group) {
     paintHunt();
   }
   updateHunt();
-  if (hunt.endReason && document.activeElement === group) document.querySelector('#hunt-next button').focus();
 }
 
 function advanceToFix() {

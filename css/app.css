@@ -167,6 +167,7 @@ progress::-moz-progress-bar { background: var(--amber-strong); border-radius: 8p
   background: var(--panel); border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg);
 }
 .ranger-balloon strong { color: var(--amber); }
+.hunt-daily-target { margin-top: 4px; color: var(--amber); }
 .ranger.has-hint .ranger-avatar { animation: ranger-tip .7s ease-in-out; }
 @keyframes ranger-greet {
   30% { transform: translateY(-4px) rotate(-8deg); }
