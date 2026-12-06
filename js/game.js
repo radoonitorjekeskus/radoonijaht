@@ -106,14 +106,15 @@ export function getResult(hunt, level) {
   const missed = hunt.hazards.filter(item => !hunt.selected.has(item.id));
   const allFound = missed.length === 0;
   const allFixed = hunt.found.length > 0 && hunt.fixesCorrect === hunt.found.length;
-  const passed = hunt.found.length >= Math.ceil(hunt.hazards.length * unlockThreshold);
+  const requiredHazards = Math.ceil(hunt.hazards.length * unlockThreshold);
+  const passed = hunt.found.length >= requiredHazards;
   const timeBonus = hunt.endReason === 'all' ? hunt.secondsLeft : 0;
   const earned = [];
   if (level === 0) earned.push('rookie');
   if (allFound && hunt.lives === huntLives) earned.push('sharp');
   if (allFixed) earned.push('seal');
   return {
-    missed, passed, earned, stars: allFound && allFixed ? 3 : passed ? 2 : 1,
+    missed, passed, requiredHazards, earned, stars: allFound && allFixed ? 3 : passed ? 2 : 1,
     timeBonus,
     score: calculateScore(hunt.hazardPoints, hunt.fixesCorrect, timeBonus),
   };

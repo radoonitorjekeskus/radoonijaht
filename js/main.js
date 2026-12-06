@@ -2,7 +2,7 @@ import { loadHazards } from './hazards.js';
 import { levels, sceneMarkup } from './scenes.js';
 import {
   badges, dailyChallenge, endHuntEarly, getResult, huntLives, huntSeconds, makeQuestions,
-  millisecondsPerDay, pointsForHazard, selectObject, startHunt, tick, unlockThreshold,
+  millisecondsPerDay, pointsForHazard, selectObject, startHunt, tick,
 } from './game.js';
 import { findPlayer, readProgress, saveLeaderboardEntry, saveProgress, selectPlayer } from './storage.js';
 import { icon } from './icons.js';
@@ -304,13 +304,17 @@ function finishLevel() {
 function resultScreen() {
   const level = currentLevel();
   const canAdvance = player.mission.next > levelIndex;
-  const finished = canAdvance && levelIndex === levels.length - 1;
+  const isLastLevel = levelIndex === levels.length - 1;
+  const finished = canAdvance && isLastLevel;
   const status = t(finished ? 'missionComplete' : result.passed ? 'levelComplete' : 'levelFinished');
   const next = canAdvance
     ? finished ? `<a href="#leaderboard" class="button primary">${t('leaderboard')}${icon('arrow')}</a>`
       : action('next-level', t('nextLevel'), 'primary', 'arrow')
     : action('retry', t('retryLevel'), 'primary', 'arrow');
   const total = player.mission.scores.reduce((sum, score) => sum + score, 0);
+  const summary = finished ? t('totalScore', { score: number.format(total) })
+    : canAdvance ? t('nextUnlocked')
+    : t(isLastLevel ? 'completeMissionHint' : 'unlockHint', { count: result.requiredHazards });
   return `${heading(levelPhase('results'), status, levelTitle(level))}
     <section class="panel result-panel">
       <div class="celebration">${stars(result.stars)}</div>
@@ -320,7 +324,7 @@ function resultScreen() {
         <div><span>${t('timeBonus')}</span><strong>+${result.timeBonus}</strong></div>
         <div><span>${t('levelScore')}</span><strong>${number.format(result.score)}</strong></div>
       </div>
-      <p>${finished ? t('totalScore', { score: number.format(total) }) : canAdvance ? t('nextUnlocked') : t('unlockHint', { count: Math.ceil(hunt.hazards.length * unlockThreshold) })}</p>
+      <p>${summary}</p>
       <div class="actions">${next}${canAdvance ? action('retry', t('retryLevel')) : ''}${action('home', t('missionOverview'), 'text-button')}</div>
     </section>
     <div class="result-details">

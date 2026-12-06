@@ -60,16 +60,17 @@ const drawings = {
       <path class="fine" d="M174 152h452m-446 17h24m-12-12v24m220-10h35v34h-35zm11 0v34m-11-17h35M493 149v28m-10 0h20M447 385h60m-50 0v-13h50v-13h-37v-13h37v-13h-23v-13h23"/>
       <path class="earth-line" d="M173 346h193"/>
       ${room(273, 188, t('room_living'))}${room(487, 190, t('room_utility'))}
-      ${room(265, 300, t('room_crawl'))}${room(501, 308, t('room_basement'))}`,
+      ${room(265, 300, t('room_crawl'))}${room(501, 308, t('room_basement'))}
+      <path class="pipe-outer" d="M714 234v142h-68"/><path class="pipe-inner" d="M714 234v142h-68"/>`,
     objects: [
       ['s2_earth_floor', 274, 345, '<path class="soil-fill" d="M-42 2-30-4-20 1-7-7 8-2 17-6 30 1l14-4v15h-86z"/><path class="accent-line" d="m-40 2 10-6 10 5 13-8 15 5 9-4 13 7 11-4"/><path class="detail" d="m-24 7 4 1m17 0 4 1m14-2 3 2"/>'],
       ['s2_blocked_vents', 161, 283, '<g transform="scale(.68)">' + vent + '</g><path class="accent-line" d="m-15-8 30 16m0-16-30 16"/>'],
       ['s2_hollow_block_wall', 375, 352, '<rect class="fixture" x="-12" y="-23" width="25" height="50"/><path class="detail" d="M-12-11h25m-25 13h25m-25 13h25M0-23v12m0 13v13"/><rect class="subroom" x="-7" y="-8" width="5" height="6"/><rect class="subroom" x="3" y="-8" width="5" height="6"/>'],
       ['s2_wall_crack', 640, 323, '<path class="accent-line" d="m-8-24 5 12-4 8 10 7-5 10 7 11"/>'],
-      ['s2_hatch', 321, 249, '<path class="fixture" d="M-26 1h52v10h-52zM-26 0l48-10 2 5-49 10Z"/><path class="accent-line" d="M-6-4v-5l10-2 2 4"/>'],
+      ['s2_hatch', 321, 254, '<path class="fixture" d="M-26-4h52v10h-52zM-26-5l48-10 2 5-49 10Z"/><path class="accent-line" d="M-6-9v-5l10-2 2 4"/>', -19],
       ['s2_sump_pit', 549, 397, '<path class="fixture" d="M-25-2h50l-5 25h-40z"/><ellipse class="subroom" cy="-2" rx="25" ry="7"/><path class="accent-line" d="M-16 13q8-5 16 0t16 0"/>'],
       ['s2_fireplace', 354, 205, '<path class="fixture" d="M-19 23V-2l9-10v-29h20v29L19-2v25z"/><path class="subroom" d="M-11 21V5q0-7 11-7t11 7v16z"/><path class="accent-line" d="M0 18q-12-3-4-10l3 4 4-8q10 10-3 14Z"/>'],
-      ['s2_drilled_well', 714, 222, '<path class="pipe-outer" d="M0 12v142H-68"/><path class="pipe-inner" d="M0 12v142H-68"/><path class="fixture" d="M-12 9h24v22h-24zM-18 9 0-7 18 9Z"/><path class="detail" d="M-5 15h10m-10 7h10"/>'],
+      ['s2_drilled_well', 714, 234, '<path class="fixture" d="M-12-3h24v22h-24zM-18-3 0-19 18-3Z"/><path class="detail" d="M-5 3h10m-10 7h10"/>'],
       ['s2_roof_stain', 470, 139, '<path class="furnish" d="M-26 6q0-8 9-8l6 1q8-9 19-3l6 3q10-2 13 5l-8 4h-42z"/><path class="accent-line" d="m-15 5 7-2m6 2 9-3m3 4 8-2"/>'],
       ['s2_old_fusebox', 581, 184, '<rect class="fixture" x="-17" y="-20" width="34" height="40" rx="3"/><path class="detail" d="M-10-12h20m-20 5h20m-20 5h20m-20 5h20m-20 5h20"/><path class="accent-line" d="m2 11-5 5h5l-3 4"/>'],
       ['s2_bookshelf', 206, 164, '<path class="fixture" d="M-26-14h52v26h-52Z"/><path class="detail" d="M-26 5h52m-43-15V5m7-15V5m17-13V5m7-13V5m4-12 4 12"/>'],
@@ -118,15 +119,19 @@ export function sceneMarkup(level, objects, language, preview = false) {
       <pattern id="blueprint-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#38506a" stroke-width="1" opacity=".42"/></pattern>
       <pattern id="soil-grid" width="24" height="17" patternUnits="userSpaceOnUse"><path d="m4 5 3 1m9 6 2-1" stroke="#886e57" stroke-width="1.25" opacity=".56"/></pattern>
     </defs>
-    <rect width="800" height="480" class="diagram-bg"/><rect width="800" height="480" fill="url(#blueprint-grid)"/>
-    ${drawing.structure(t)}
-    ${drawing.objects.map(([id, x, y, graphic]) => `
+    <g pointer-events="none">
+      <rect width="800" height="480" class="diagram-bg"/><rect width="800" height="480" fill="url(#blueprint-grid)"/>
+      ${drawing.structure(t)}
+    </g>
+    ${drawing.objects.map(([id, x, y, graphic, badgeX = 19]) => `
       <g id="${id}" class="scene-object" transform="translate(${x} ${y})"${preview ? '' : ` role="button" tabindex="0" aria-label="${t(id)}"`}>
         ${graphic}
-        <circle class="target-hit" r="28"/>
+        <circle class="target-hit" r="27.5"/>
         <circle class="target-ring" r="26"/>
-        <circle class="target-dot" cx="19" cy="-19" r="8"/>
-        <path class="target-plus" d="M15-19h8m-4-4v8"/>
+        <g transform="translate(${badgeX} -19)">
+          <circle class="target-dot" r="8"/>
+          <path class="target-plus" d="M-4 0h8M0-4v8"/>
+        </g>
       </g>`).join('')}
   </svg>`;
 }

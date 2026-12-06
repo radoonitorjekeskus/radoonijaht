@@ -215,9 +215,9 @@ progress::-moz-progress-bar { background: var(--amber-strong); border-radius: 8p
 .room-label { fill: #bcc9d8; font-size: 11px; }
 .scene-object[role="button"] { cursor: pointer; touch-action: manipulation; outline: none; }
 .scene-object[aria-disabled="true"] { cursor: default; }
-.target-hit { fill: transparent; }
+.target-hit { fill: transparent; pointer-events: all; }
 .target-ring { fill: none; stroke: #86a6c4; stroke-width: 1.3; stroke-dasharray: 3 4; opacity: .86; pointer-events: none; }
-.target-dot { fill: #213b55; stroke: #a8c3dc; stroke-width: 1.1; pointer-events: none; }
+.target-dot { fill: #213b55; stroke: #a8c3dc; stroke-width: 1.1; }
 .target-plus { stroke: #d5e4ef; stroke-width: 1.3; pointer-events: none; }
 .preview-svg .target-dot { fill: #614725; stroke: #ffca72; }
 .preview-svg .target-plus { stroke: #ffe1a8; }
